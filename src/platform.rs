@@ -1,5 +1,4 @@
 use crate::menu::{App, Setting};
-use std::path::PathBuf;
 use windows::{
     Win32::{
         System::Com::{
@@ -36,10 +35,7 @@ pub fn read(setting: Setting) -> bool {
         _ => CURRENT_USER
             .open(OPTIONS)
             .and_then(|key| key.get_u32(setting.label()))
-            .map_or(
-                matches!(setting, Setting::BigPicture | Setting::XboxMode),
-                |v| v != 0,
-            ),
+            .map_or(matches!(setting, Setting::BigPicture), |v| v != 0),
     }
 }
 
@@ -89,21 +85,50 @@ pub fn game_bar_settings() -> bool {
     open(w!("ms-settings:gaming-gamebar"))
 }
 
-fn installed(paths: &[&str], args: &[&str]) -> bool {
-    let roots = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
-        .into_iter()
-        .filter_map(std::env::var_os)
-        .map(PathBuf::from)
-        .collect::<Vec<_>>();
-    for path in paths {
-        for root in &roots {
-            let exe = root.join(path);
-            if exe.is_file() && std::process::Command::new(&exe).args(args).spawn().is_ok() {
-                return true;
-            }
-        }
+const GAME_BAR: &str = r"Software\Microsoft\GameBar";
+const SHORTCUTS: [&str; 2] = ["UseNexusForGameBarEnabled", "GamepadNexusChordEnabled"];
+
+pub fn shortcuts_off() -> bool {
+    CURRENT_USER.open(GAME_BAR).is_ok_and(|key| {
+        SHORTCUTS
+            .iter()
+            .all(|name| key.get_u32(name).is_ok_and(|value| value == 0))
+    })
+}
+
+pub fn needs_guide() -> bool {
+    !shortcuts_off()
+        && !CURRENT_USER
+            .open(OPTIONS)
+            .and_then(|key| key.get_u32("ControllerGuideSeen"))
+            .is_ok_and(|v| v == 1)
+}
+
+pub fn guide_seen() {
+    let _ = CURRENT_USER
+        .create(OPTIONS)
+        .and_then(|k| k.set_u32("ControllerGuideSeen", 1));
+}
+
+// Only after an explicit selection in the guide. Leave recording, overlays,
+// Steam Input, and all other users' preferences alone.
+pub fn disable_shortcuts() -> bool {
+    disable_for_user(GAME_BAR).is_ok() && shortcuts_off()
+}
+
+fn disable_for_user(path: &str) -> windows_registry::Result<()> {
+    let tx = windows_registry::Transaction::new()?;
+    let key = CURRENT_USER
+        .options()
+        .transaction(&tx)
+        .create()
+        .write()
+        .open(path)?;
+    for name in SHORTCUTS {
+        key.set_u32(name, 0)?;
     }
-    false
+    drop(key);
+    tx.commit()
 }
 
 pub fn launch(app: App, big_picture: bool) -> Result<(), &'static str> {
@@ -122,28 +147,35 @@ pub fn launch(app: App, big_picture: bool) -> Result<(), &'static str> {
             return activate(w!("Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App"))
                 .map_err(|_| "Could not open Xbox. Check the Xbox app in Microsoft Store.");
         }
-        App::Netflix => {
-            activate(w!("4DF9E0F8.Netflix_mcm4njqhnhss8!Netflix.App")).is_ok()
-                || open(w!("https://www.netflix.com/browse"))
-        }
-        App::Plex => {
-            installed(
-                &[
-                    r"Plex\Plex HTPC\Plex HTPC.exe",
-                    r"Plex HTPC\Plex HTPC.exe",
-                    r"Plex\Plex\Plex.exe",
-                    r"Plex\Plex.exe",
-                ],
-                &[],
-            ) || open(w!("https://app.plex.tv/desktop/"))
-        }
-        App::YouTubeTv => {
-            installed(
-                &[r"Google\Chrome\Application\chrome.exe"],
-                &["--app=https://tv.youtube.com/", "--start-maximized"],
-            ) || open(w!("https://tv.youtube.com/"))
-        }
     };
     ok.then_some(())
-        .ok_or("Could not open the app. Check your installed apps and browser.")
+        .ok_or("Could not open Steam. Check your installation.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_controller_shortcuts_are_changed_in_a_temporary_user_key() {
+        let path = format!(
+            r"Software\LivingRoomTest-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let key = CURRENT_USER.create(&path).unwrap();
+        key.set_u32("Keep", 42).unwrap();
+        key.set_u32(SHORTCUTS[0], 1).unwrap();
+        let result = disable_for_user(&path);
+        let values = SHORTCUTS.map(|name| key.get_u32(name).ok());
+        let untouched = key.get_u32("Keep").ok();
+        drop(key);
+        CURRENT_USER.remove_tree(&path).unwrap();
+        result.unwrap();
+        assert_eq!(values, [Some(0); 2]);
+        assert_eq!(untouched, Some(42));
+    }
 }

@@ -10,16 +10,7 @@ fn main() {
     }
 
     // Keep vector sources editable without shipping an SVG renderer in the launcher.
-    for name in [
-        "steam",
-        "xbox",
-        "netflix",
-        "plex",
-        "youtube-tv",
-        "couch",
-        "settings",
-        "icon",
-    ] {
+    for name in ["steam", "xbox", "couch", "settings", "icon"] {
         let svg = fs::read(format!("assets/{name}.svg")).unwrap();
         let tree = usvg::Tree::from_data(&svg, &usvg::Options::default()).unwrap();
         let scale = if name == "icon" { 4 } else { 3 };

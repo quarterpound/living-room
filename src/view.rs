@@ -51,13 +51,7 @@ impl Artwork {
         }
         Self {
             backdrop: texture("twilight", include_bytes!("../assets/twilight.png")),
-            tiles: [
-                asset!("steam"),
-                asset!("xbox"),
-                asset!("netflix"),
-                asset!("plex"),
-                asset!("youtube-tv"),
-            ],
+            tiles: [asset!("steam"), asset!("xbox")],
             couch: asset!("couch"),
             settings: asset!("settings"),
         }
@@ -178,8 +172,8 @@ impl Launcher {
             WHITE,
         );
 
-        let tile_size = vec2(340.0, 244.0) * (0.87 * s);
-        let stride = tile_size.x + 38.0 * s;
+        let tile_size = vec2(340.0, 244.0) * (1.42 * s);
+        let stride = tile_size.x + 64.0 * s;
         let midpoint = (App::ALL.len() - 1) as f32 / 2.0;
         let tiles = std::array::from_fn::<_, { App::ALL.len() }, _>(|i| {
             Rect::from_center_size(
@@ -204,7 +198,7 @@ impl Launcher {
                 .ctx()
                 .animate_bool_with_time(Id::new(("focus", i)), selected, 0.14);
             let rect = Rect::from_center_size(base.center(), tile_size * (1.0 + 0.055 * t));
-            let radius = 23.0 * s;
+            let radius = 31.0 * s;
             let shadow = Shadow {
                 offset: [0, (14.0 * s) as i8],
                 blur: (40.0 * s) as u8,
@@ -228,7 +222,7 @@ impl Launcher {
                 );
             }
             if selected {
-                let label = base.center_bottom() + vec2(0.0, 63.0 * s);
+                let label = base.center_bottom() + vec2(0.0, 67.0 * s);
                 let font = FontId::proportional(36.0 * s);
                 p.text(
                     label + vec2(0.0, 2.0 * s),
@@ -385,34 +379,33 @@ impl Launcher {
 
     fn controller_guide(&self, ui: &Ui, screen: Rect, s: f32) -> Option<Action> {
         let p = ui.painter();
-        let panel = sheet(p, screen, vec2(1130.0, 850.0) * s, s);
-        let origin = panel.min + vec2(62.0, 69.0) * s;
-        let muted = Color32::from_rgb(181, 206, 237);
-        p.text(
-            origin,
-            Align2::LEFT_CENTER,
-            "Controller guide",
-            FontId::proportional(42.0 * s),
-            WHITE,
-        );
-        let back = panel.right_top() + vec2(-113.0, 69.0) * s;
-        p.text(
-            back,
-            Align2::CENTER_CENTER,
+        let panel = sheet(p, screen, vec2(1290.0, 960.0) * s, s);
+        let muted = Color32::from_rgb(187, 207, 235);
+        let accent = Color32::from_rgb(121, 205, 255);
+        let at = |x, y| panel.min + vec2(x, y) * s;
+        let text = |x, y, value: &str, size, ink| {
+            p.text(
+                at(x, y),
+                Align2::LEFT_CENTER,
+                value,
+                FontId::proportional(size * s),
+                ink,
+            );
+        };
+        text(56.0, 68.0, "Controller guide", 44.0, WHITE);
+        let back = Rect::from_center_size(at(1164.0, 68.0), vec2(156.0, 66.0) * s);
+        text(
+            1106.0,
+            68.0,
             if self.controller {
-                "B  Back"
+                "B    Back"
             } else {
-                "Esc  Back"
+                "Esc   Back"
             },
-            FontId::proportional(26.0 * s),
+            26.0,
             muted,
         );
-        if button(
-            ui,
-            Rect::from_center_size(back, vec2(160.0, 70.0) * s),
-            "guide-close",
-        )
-        .clicked()
+        if button(ui, back, "guide-close").clicked()
             || ui.input(|i| {
                 i.pointer.primary_clicked()
                     && i.pointer
@@ -422,91 +415,121 @@ impl Launcher {
         {
             return Some(Action::Back);
         }
-        for (i, (key, description)) in [
-            ("View + Menu", "Hold for 1 second to return home"),
+        for (column, (heading, rows)) in [
             (
-                "Menu + LB + RB",
-                "Alternate Home shortcut, hold for 1 second",
+                "Shortcuts",
+                [
+                    ("View + Menu", "Home · hold 1 second"),
+                    ("Menu + LB + RB", "Home · hold 1 second"),
+                    ("View + Y", "Switch apps"),
+                    ("View + LB", "Quick Alt+Tab"),
+                    ("View + B", "Start menu"),
+                    ("View + LS", "Search and type"),
+                    ("View + RS", "Show desktop"),
+                    ("View + RB", "File Explorer"),
+                    ("View + X", "Toggle pointer in an app"),
+                    ("View + A", "Type in the focused field"),
+                ],
             ),
-            ("View + Y  /  View + LB", "Switch apps  /  Quick Alt+Tab"),
             (
-                "View + X",
-                "Toggle pointer for this window. Auto in Plex desktop.",
+                "Windows controls",
+                [
+                    ("Left stick", "Move pointer"),
+                    ("Hold RT", "Drag with left stick"),
+                    ("A  /  Press RS", "Click  /  Right-click"),
+                    ("Right stick", "Scroll"),
+                    ("D-pad", "Arrow keys"),
+                    ("LB  /  RB", "Previous  /  Next control"),
+                    ("X  /  Y", "Space  /  Enter"),
+                    ("B", "Escape"),
+                    ("Press LS", "Backspace"),
+                    ("View + X", "Controls on home"),
+                ],
             ),
-            ("Left stick  /  A", "Move pointer  /  Click"),
-            ("Right stick  /  D-pad", "Scroll  /  Arrow keys"),
-            ("LB  /  RB", "Previous control  /  Next control"),
-            ("X  /  Y  /  B", "Space or play-pause  /  Enter  /  Escape"),
         ]
-        .iter()
+        .into_iter()
         .enumerate()
         {
-            let line = origin + vec2(0.0, 85.0 + 56.0 * i as f32) * s;
-            p.text(
-                line,
-                Align2::LEFT_CENTER,
-                key,
-                FontId::proportional(27.0 * s),
-                WHITE,
-            );
-            p.text(
-                line + vec2(342.0 * s, 0.0),
-                Align2::LEFT_CENTER,
-                description,
-                FontId::proportional(25.0 * s),
-                muted,
-            );
+            let x = 56.0 + column as f32 * 608.0;
+            text(x, 151.0, heading, 30.0, accent);
+            for (i, (key, desc)) in rows.into_iter().enumerate() {
+                let y = 203.0 + 45.5 * i as f32;
+                text(x, y, key, 25.5, WHITE);
+                text(x + 229.0, y, desc, 25.5, muted);
+            }
         }
-        let note = panel.center_bottom() - vec2(0.0, 205.0 * s);
-        p.text(
-            note,
-            Align2::CENTER_CENTER,
-            self.notice.as_ref().map_or(
-                "To leave the Xbox button to apps, turn off the controller shortcut",
-                |(text, _)| text.as_str(),
-            ),
-            FontId::proportional(25.0 * s),
-            muted,
+        p.line_segment(
+            [at(56.0, 658.0), at(1234.0, 658.0)],
+            Stroke::new(1.5 * s, Color32::from_white_alpha(40)),
         );
-        p.text(
-            note + vec2(0.0, 36.0 * s),
-            Align2::CENTER_CENTER,
-            if self.notice.is_none() {
-                "for Game Bar and disable View + Menu as Guide if shown."
+        text(
+            56.0,
+            715.0,
+            if self.shortcuts_off {
+                "Game Bar controller shortcuts are off"
             } else {
-                ""
+                "Keep the Xbox button with your app"
             },
-            FontId::proportional(25.0 * s),
-            muted,
-        );
-        let open = Rect::from_center_size(
-            panel.center_bottom() - vec2(0.0, 79.0 * s),
-            vec2(616.0, 78.0) * s,
-        );
-        let res = button(ui, open, "open-game-bar");
-        p.rect_filled(
-            open,
-            18.0 * s,
-            Color32::from_white_alpha(if res.hovered() { 55 } else { 28 }),
-        );
-        p.rect_stroke(
-            open,
-            18.0 * s,
-            Stroke::new(2.5 * s, WHITE),
-            StrokeKind::Inside,
-        );
-        p.text(
-            open.center(),
-            Align2::CENTER_CENTER,
-            if self.controller {
-                "A   Open Game Bar settings"
-            } else {
-                "Enter   Open Game Bar settings"
-            },
-            FontId::proportional(28.0 * s),
+            33.0,
             WHITE,
         );
-        res.clicked().then_some(Action::Open)
+        text(56.0,775.0,self.notice.as_ref().map_or(if self.shortcuts_off {
+            "Windows controls start automatically in Explorer, Start and Settings."
+        } else {
+            "Turn off Game Bar’s Xbox button and View + Menu shortcuts for this Windows account."
+        }, |(v,_)| v.as_str()),25.0,muted);
+        let mut result = None;
+        for (index, (pad, pc, label, action)) in [
+            (
+                "A",
+                "Enter",
+                if self.shortcuts_off {
+                    "Done"
+                } else {
+                    "Turn off shortcuts"
+                },
+                if self.shortcuts_off {
+                    Action::Back
+                } else {
+                    Action::Open
+                },
+            ),
+            ("X", "F2", "Open Game Bar settings", Action::Switch),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let rect = Rect::from_center_size(
+                at(341.0 + index as f32 * 608.0, 872.0),
+                vec2(570.0, 82.0) * s,
+            );
+            let res = button(ui, rect, label);
+            let color = if index == 0 {
+                Color32::from_rgb(33, 111, 201)
+            } else {
+                Color32::from_white_alpha(25)
+            };
+            p.rect_filled(rect, 18.0 * s, color);
+            if index == 0 || res.hovered() {
+                p.rect_stroke(
+                    rect,
+                    18.0 * s,
+                    Stroke::new(2.5 * s, WHITE),
+                    StrokeKind::Inside,
+                );
+            }
+            p.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                format!("{}    {label}", if self.controller { pad } else { pc }),
+                FontId::proportional(28.0 * s),
+                WHITE,
+            );
+            if res.clicked() {
+                result = Some(action);
+            }
+        }
+        result
     }
 
     fn update_dialog(&self, ui: &Ui, screen: Rect, s: f32) -> Option<Action> {
@@ -772,10 +795,10 @@ fn controls(p: &Painter, center: Pos2, s: f32, pad: bool, settings: bool) {
     let bindings: &[(&str, &str)] = match (pad, settings) {
         (true, false) => &[
             ("A", "Open"),
-            ("View + Y", "Switch apps"),
+            ("X", "Switch apps"),
             ("Y", "Settings"),
             ("B", "Desktop"),
-            ("View + X", "Pointer guide"),
+            ("View + X", "Controls"),
         ],
         (true, true) => &[("A", "Select"), ("B", "Back")],
         (false, false) => &[

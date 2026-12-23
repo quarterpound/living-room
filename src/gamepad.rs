@@ -1,8 +1,12 @@
 #[cfg(windows)]
 mod desktop;
+mod keyboard;
+#[cfg(windows)]
+mod overlay;
+mod panel;
 mod remote;
 use crate::menu::Action;
-use remote::{LB, MENU, RB, VIEW, X, Y};
+use remote::{A, B, LB, LS, MENU, RB, RS, VIEW, X, Y};
 use std::time::{Duration, Instant};
 #[cfg(windows)]
 use {
@@ -31,6 +35,11 @@ pub enum Input {
 pub enum Desktop {
     Pointer,
     QuickSwitch,
+    Keyboard,
+    Start,
+    Explorer,
+    Search,
+    ShowDesk,
 }
 
 #[derive(Default)]
@@ -67,17 +76,20 @@ impl Pad {
                 Shortcut::WaitForRelease => {}
                 _ if !home => {
                     self.shortcut = Shortcut::Ready;
-                    if view && buttons & Y != 0 {
+                    if view {
+                        let input = match buttons & !VIEW {
+                            Y => Input::Switcher(foreground),
+                            X => Input::Desktop(Desktop::Pointer),
+                            LB => Input::Desktop(Desktop::QuickSwitch),
+                            RB => Input::Desktop(Desktop::Explorer),
+                            LS => Input::Desktop(Desktop::Search),
+                            RS => Input::Desktop(Desktop::ShowDesk),
+                            B => Input::Desktop(Desktop::Start),
+                            A => Input::Desktop(Desktop::Keyboard),
+                            _ => return None,
+                        };
                         self.shortcut = Shortcut::WaitForRelease;
-                        return Some(Input::Switcher(foreground));
-                    }
-                    if view && buttons & (X | LB) != 0 {
-                        self.shortcut = Shortcut::WaitForRelease;
-                        return Some(Input::Desktop(if buttons & X != 0 {
-                            Desktop::Pointer
-                        } else {
-                            Desktop::QuickSwitch
-                        }));
+                        return Some(input);
                     }
                 }
                 Shortcut::Ready => self.shortcut = Shortcut::Holding(now),
@@ -183,11 +195,14 @@ pub fn listen(cc: &eframe::CreationContext<'_>) -> Receiver {
         let mut scan_at = Instant::now();
         let mut connected = false;
         let mut remote = remote::Remote::default();
+        let mut overlay = overlay::Overlay::default();
+        let mut drag: Option<desktop::Drag> = None;
+        let mut search: Option<(usize, Instant)> = None;
         loop {
             let target = desktop::foreground();
             let focused = target.1 == std::process::id();
             if connected {
-                remote.focus(target, || desktop::process_name(target.1));
+                remote.focus(target, || !focused && desktop::auto_pointer(target));
             }
             let now = Instant::now();
             let scan = now >= scan_at;
@@ -195,13 +210,20 @@ pub fn listen(cc: &eframe::CreationContext<'_>) -> Receiver {
                 scan_at = now + Duration::from_secs(1);
             }
             let mut message = MSG::default();
-            let home = registered
-                && unsafe {
-                    PeekMessageW(&mut message, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE).as_bool()
+            let mut home = false;
+            // Pump window messages for the non-activating keyboard, too.
+            while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() } {
+                if registered && message.message == WM_HOTKEY && message.wParam.0 == 1 {
+                    home = true;
+                } else {
+                    unsafe {
+                        DispatchMessageW(&message);
+                    }
                 }
-                && message.message == WM_HOTKEY
-                && message.wParam.0 == 1;
+            }
             let mut input = home.then_some(Input::Home);
+            let mut source = 0;
+            let mut typing = keyboard::Event::Idle;
             let mut pointer = None;
             for (index, pad) in pads.iter_mut().enumerate() {
                 if pad.is_none() && !scan {
@@ -219,39 +241,132 @@ pub fn listen(cc: &eframe::CreationContext<'_>) -> Receiver {
                         target.0,
                         focused.then(|| action(gamepad)).flatten(),
                     );
-                    if remote.enabled && !focused {
+                    if let Some((owner, keyboard)) = &mut remote.keyboard {
+                        if *owner == index {
+                            typing =
+                                keyboard.sample(now, buttons, gamepad.sThumbLX, gamepad.sThumbLY);
+                        }
+                    } else if remote.enabled && !focused {
                         let gesture = remote.pointers[index].sample(
+                            now,
                             buttons,
                             gamepad.sThumbLX,
                             gamepad.sThumbLY,
                             gamepad.sThumbRY,
+                            gamepad.bRightTrigger,
                         );
-                        pointer = pointer.or(gesture);
+                        if drag.as_ref().is_none_or(|d| d.0 == index) {
+                            pointer = pointer.or(gesture.map(|command| (index, command)));
+                        }
                     }
                     if input.is_none() || event == Some(Input::Home) {
                         input = event;
+                        source = index;
                     }
                 } else {
                     *pad = None;
-                    remote.pointers[index] = Default::default();
+                    remote.disconnect(index);
                 }
             }
             let present = pads.iter().any(Option::is_some);
-            match (input.as_ref(), pointer) {
-                (Some(Input::Home | Input::Switcher(_)), _) => restore(window),
-                (Some(Input::Desktop(Desktop::Pointer)), _) if !focused => {
-                    remote.toggle();
-                    input = None;
+            if input.is_some() {
+                search = None;
+                drag = None;
+            }
+            if input.is_some() && input != Some(Input::Desktop(Desktop::Keyboard)) {
+                remote.keyboard = None;
+                remote.reset();
+            }
+            if drag
+                .as_ref()
+                .is_some_and(|d| !remote.pointers[d.0].dragging)
+            {
+                drag = None;
+            }
+            if let Some((owner, deadline)) = search {
+                if now >= deadline || pads[owner].is_none() {
+                    search = None;
+                } else if !focused && remote::search_app(&desktop::process_name(target.1)) {
+                    search = None;
+                    remote.toggle_keyboard(owner);
+                    typing = keyboard::Event::Redraw;
+                    pointer = None;
                 }
-                (Some(Input::Desktop(Desktop::QuickSwitch)), _) => {
-                    desktop::send(target, remote::Command::AltTab);
-                    input = None;
+            }
+            overlay.tick(now, remote.keyboard.is_some());
+            match input.as_ref() {
+                Some(Input::Home | Input::Switcher(_)) => restore(window),
+                Some(Input::Desktop(shortcut)) => {
+                    input = match shortcut {
+                        Desktop::Keyboard | Desktop::Pointer if focused => {
+                            Some(Input::Desktop(Desktop::Pointer))
+                        }
+                        Desktop::Pointer => {
+                            remote.toggle();
+                            overlay.status(
+                                target.0,
+                                if remote.enabled {
+                                    "Pointer on     ·     View + A   Keyboard"
+                                } else {
+                                    "Pointer off     ·     App controls active"
+                                },
+                            );
+                            None
+                        }
+                        Desktop::Keyboard => {
+                            if target.0 != 0 && target.1 != 0 {
+                                remote.toggle_keyboard(source);
+                                typing = keyboard::Event::Redraw;
+                            }
+                            None
+                        }
+                        other => {
+                            let command = match other {
+                                Desktop::Explorer => remote::Command::Explorer,
+                                Desktop::ShowDesk => remote::Command::ShowDesk,
+                                Desktop::Search => remote::Command::Search,
+                                Desktop::Start => remote::Command::Start,
+                                _ => remote::Command::AltTab,
+                            };
+                            if desktop::send(target, command) && command == remote::Command::Search
+                            {
+                                search = Some((source, now + Duration::from_secs(3)));
+                            }
+                            None
+                        }
+                    };
                 }
-                (None, Some(command)) => {
-                    desktop::send(target, command);
+                None if remote.keyboard.is_none() => {
+                    if let Some((index, command)) = pointer
+                        && desktop::send(target, command)
+                        && command == remote::Command::BeginDrag
+                    {
+                        drag = Some(desktop::Drag(index));
+                    }
                 }
                 _ => {}
             }
+            if let Some((_, keyboard)) = &remote.keyboard {
+                let keep = match typing {
+                    keyboard::Event::Idle => true,
+                    keyboard::Event::Close => false,
+                    keyboard::Event::Redraw => overlay.keyboard(target.0, keyboard),
+                    keyboard::Event::Send(command) => {
+                        if desktop::send(target, command) {
+                            command != remote::Command::Enter
+                        } else {
+                            overlay
+                                .status(target.0, "Input blocked. Select the field and try again.");
+                            false
+                        }
+                    }
+                };
+                if !keep {
+                    remote.keyboard = None;
+                    remote.reset();
+                }
+            }
+            overlay.tick(now, remote.keyboard.is_some());
             if !present && connected {
                 remote = Default::default();
             }
@@ -264,7 +379,7 @@ pub fn listen(cc: &eframe::CreationContext<'_>) -> Receiver {
             }
             let interval = if !connected {
                 80
-            } else if focused || remote.enabled {
+            } else if focused || remote.enabled || remote.keyboard.is_some() {
                 16
             } else {
                 24
@@ -308,6 +423,11 @@ mod tests {
             (VIEW | Y, Input::Switcher(42)),
             (VIEW | X, Input::Desktop(Desktop::Pointer)),
             (VIEW | LB, Input::Desktop(Desktop::QuickSwitch)),
+            (VIEW | A, Input::Desktop(Desktop::Keyboard)),
+            (VIEW | B, Input::Desktop(Desktop::Start)),
+            (VIEW | RB, Input::Desktop(Desktop::Explorer)),
+            (VIEW | LS, Input::Desktop(Desktop::Search)),
+            (VIEW | RS, Input::Desktop(Desktop::ShowDesk)),
         ] {
             sample(0);
             assert_eq!(sample(combo), Some(expected));

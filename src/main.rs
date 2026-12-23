@@ -20,11 +20,21 @@ use view::Artwork;
 mod platform {
     use crate::menu::{App, Setting};
     pub fn read(setting: Setting) -> bool {
-        matches!(setting, Setting::BigPicture | Setting::XboxMode)
+        matches!(setting, Setting::BigPicture)
     }
     pub fn game_bar_settings() -> bool {
         false
     }
+    pub fn shortcuts_off() -> bool {
+        false
+    }
+    pub fn disable_shortcuts() -> bool {
+        false
+    }
+    pub fn needs_guide() -> bool {
+        false
+    }
+    pub fn guide_seen() {}
     pub fn save(setting: Setting, _: bool) -> Result<(), &'static str> {
         if setting == Setting::Startup {
             Err("Start at sign-in is available on Windows.")
@@ -63,7 +73,7 @@ fn main() -> eframe::Result {
         },
         Box::new(|cc| {
             let mut app = Launcher::new(&cc.egui_ctx);
-            if updates::finish_restart() {
+            if updates::finish_restart() && !app.guide {
                 app.notice = Some((
                     concat!("Updated to v", env!("CARGO_PKG_VERSION")).into(),
                     Instant::now() + Duration::from_secs(5),
@@ -84,6 +94,7 @@ struct Launcher {
     menu: Menu,
     switcher: Option<switcher::Switcher>,
     guide: bool,
+    shortcuts_off: bool,
     focus_retry: Option<Instant>,
     updates: updates::Updates,
     options: [bool; Setting::ALL.len()],
@@ -103,7 +114,8 @@ impl Launcher {
             art: Artwork::load(ctx),
             menu: Menu::default(),
             switcher: None,
-            guide: false,
+            guide: !cfg!(test) && platform::needs_guide(),
+            shortcuts_off: platform::shortcuts_off(),
             focus_retry: None,
             options: Setting::ALL.map(|setting| setting.is_toggle() && platform::read(setting)),
             updates: updates::Updates::default(),
@@ -138,12 +150,28 @@ impl Launcher {
         self.notice = None;
         if self.guide {
             match action {
-                Action::Back | Action::Settings => self.guide = false,
-                Action::Open if !platform::game_bar_settings() => {
+                Action::Back | Action::Settings => {
+                    platform::guide_seen();
+                    self.guide = false;
+                }
+                Action::Open if !self.shortcuts_off => {
+                    self.shortcuts_off = platform::disable_shortcuts();
+                    let message = if self.shortcuts_off {
+                        platform::guide_seen();
+                        "Shortcuts off. Sign out and back in if Windows still picks them up."
+                    } else {
+                        "Could not save. Open Game Bar settings to turn them off."
+                    };
+                    self.notice = Some((message.into(), now + Duration::from_secs(8)));
+                }
+                Action::Open => {
+                    self.guide = false;
+                }
+                Action::Switch if !platform::game_bar_settings() => {
                     self.notice = Some((
                         "Open Windows Settings > Gaming > Game Bar.".into(),
                         now + Duration::from_secs(4),
-                    ));
+                    ))
                 }
                 _ => {}
             }
@@ -168,7 +196,10 @@ impl Launcher {
             return;
         }
         match self.menu.navigate(action) {
-            Some(Effect::Controls) => self.guide = true,
+            Some(Effect::Controls) => {
+                self.shortcuts_off = platform::shortcuts_off();
+                self.guide = true;
+            }
             Some(Effect::Switch) => self.switcher = Some(switcher::Switcher::open(None)),
             Some(Effect::Launch(app)) => {
                 #[cfg(windows)]
@@ -242,6 +273,7 @@ impl Launcher {
             {
                 self.switcher = None;
                 self.guide = !self.guide;
+                self.shortcuts_off = platform::shortcuts_off();
                 self.notice = None;
             }
             gamepad::Input::Navigate(action) if focused => self.handle(ctx, action),
@@ -414,7 +446,7 @@ mod tests {
             app.gamepad_input(ctx, false, gamepad::Input::Navigate(Action::Right));
         });
         assert_eq!(app.menu.settings_row, None);
-        assert_eq!(menu::App::ALL[app.menu.selected], menu::App::YouTubeTv);
+        assert_eq!(menu::App::ALL[app.menu.selected], menu::App::Xbox);
         let commands = &frame.viewport_output[&egui::ViewportId::ROOT].commands;
         assert!(matches!(
             commands.as_slice(),
@@ -491,13 +523,13 @@ mod tests {
 
         frame(vec![]);
         assert_eq!(
-            frame(click(pos2(1080.0, 360.0))),
-            [Effect::Launch(menu::App::YouTubeTv)]
+            frame(click(pos2(825.0, 360.0))),
+            [Effect::Launch(menu::App::Xbox)]
         );
         frame(vec![key(Key::ArrowLeft, false)]);
         assert_eq!(
             frame(vec![key(Key::Enter, false)]),
-            [Effect::Launch(menu::App::Plex)]
+            [Effect::Launch(menu::App::Steam)]
         );
         let mut release = key(Key::Enter, false);
         if let Event::Key { pressed, .. } = &mut release {
@@ -512,10 +544,10 @@ mod tests {
         );
         assert_eq!(frame(click(pos2(640.0, 524.0))), [Effect::Updates]);
         assert_eq!(frame(vec![key(Key::Enter, false)]), [Effect::Updates]);
-        assert!(frame(click(pos2(1080.0, 360.0))).is_empty());
+        assert!(frame(click(pos2(970.0, 360.0))).is_empty());
         assert_eq!(
             frame(vec![key(Key::Space, false)]),
-            [Effect::Launch(menu::App::Plex)]
+            [Effect::Launch(menu::App::Steam)]
         );
     }
 }

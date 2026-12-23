@@ -2,27 +2,15 @@
 pub enum App {
     Steam,
     Xbox,
-    Netflix,
-    Plex,
-    YouTubeTv,
 }
 
 impl App {
-    pub const ALL: [Self; 5] = [
-        Self::Steam,
-        Self::Xbox,
-        Self::Netflix,
-        Self::Plex,
-        Self::YouTubeTv,
-    ];
+    pub const ALL: [Self; 2] = [Self::Steam, Self::Xbox];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Steam => "Steam",
             Self::Xbox => "Xbox",
-            Self::Netflix => "Netflix",
-            Self::Plex => "Plex",
-            Self::YouTubeTv => "YouTube TV",
         }
     }
 }
@@ -139,7 +127,7 @@ mod tests {
     fn wraps_across_all_apps() {
         let mut menu = Menu::default();
         menu.navigate(Left);
-        assert_eq!(menu.navigate(Open), Some(Effect::Launch(App::YouTubeTv)));
+        assert_eq!(menu.navigate(Open), Some(Effect::Launch(App::Xbox)));
         for app in App::ALL {
             menu.navigate(Right);
             assert_eq!(menu.navigate(Open), Some(Effect::Launch(app)));

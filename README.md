@@ -1,16 +1,17 @@
 # Living Room
 
-Open Steam, Xbox, Netflix, Plex and YouTube TV from one full-screen menu on a Windows 10 or 11 PC. Use an Xbox controller, keyboard or mouse.
+Open Steam and Xbox, navigate Windows and type from the couch with an Xbox controller. Runs on Windows 10 and 11.
 
 **[Download for Windows x64](https://github.com/quarterpound/living-room/releases/latest/download/LivingRoom-Windows-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/quarterpound/living-room/releases/latest) · [Windows builds](https://github.com/quarterpound/living-room/actions/workflows/windows.yml)
 
-![The Living Room home screen with five app tiles and controller shortcuts](docs/home.png)
+![The Living Room home screen with Steam and Xbox and controller shortcuts](docs/home.png)
 
 ## First run
 
 1. Extract the Windows x64 ZIP into a folder you plan to keep. Run `living-room.exe` from that folder. It fills the display by default. Press **F11** to switch between fullscreen and a window.
-2. Open **Settings** with **Y**, **F1**, or the gear in the upper right. Turn on **Start at sign-in**. The switch applies to the current Windows account. You can turn it off here at any time.
-3. Sign out and back in to test. Windows starts the launcher after sign-in and may delay startup briefly. If another program takes the foreground, check its own start-at-login preference.
+2. In the [controller guide](#xbox-button-setup), press **A** to turn off Game Bar shortcuts or **B** to keep them.
+3. Open **Settings** with **Y**, **F1**, or the gear in the upper right. Turn on **Start at sign-in**. The switch applies to the current Windows account. You can turn it off here at any time.
+4. Sign out and back in to test. Windows starts the launcher after sign-in and may delay startup briefly. If another program takes the foreground, check its own start-at-login preference.
 
 The launcher leaves Windows sign-in and the desktop intact. Turn off **Start at sign-in** before moving or deleting the executable. After moving it, open it at the new location and turn the switch back on.
 
@@ -36,66 +37,72 @@ Checks run only when selected and require no Git client or GitHub account. Keep 
 
 ## Controls
 
-![Controller guide with shortcuts for Home, app switching, pointer and dialog controls](docs/controller-guide.png)
+![Controller guide with Windows shortcuts, typing and Game Bar setup](docs/controller-guide.png)
 
-Press **Y → Controller guide** in Living Room for a quick reference and a link to Windows Game Bar settings. Leave Living Room running in the background. **View** is the small button with overlapping rectangles left of the Xbox logo. **Menu** has three horizontal lines on the right.
+**View** is the overlapping rectangles button left of the Xbox logo. **Menu** is the three lines button on the right. Press View first, tap the second button and release both. Keep Living Room running in the background. LS and RS mean pressing the left and right sticks.
 
-| Action | Xbox or XInput controller | Keyboard |
-| --- | --- | --- |
-| Return to Living Room | Hold **View + Menu** for 1 second | Ctrl+Alt+Home |
-| Alternate Home shortcut | Hold **Menu + LB + RB** for 1 second | Alt+Tab to Living Room |
-| Show open windows | Hold View and tap **Y**, or press **X** on the home screen | F2 in Living Room |
-| Switch to the previous app | Hold View and tap **LB** | Alt+Tab |
-| Toggle the pointer in another app | Hold View and tap **X** | — |
-| Toggle launcher fullscreen | — | F11 |
-| Move between items | D-pad or left stick | Arrows |
-| Open or select | A | Enter or Space |
-| Show settings | Y | F1 |
-| Go back | B | Esc |
-| Minimize from the home screen | B | Esc |
-| Exit completely | Settings → Quit launcher | Alt+F4 |
+### Xbox button setup
 
-Release the shortcut buttons before pressing another combination. In **Switch apps**, choose a window with the D-pad or left stick, then press **A**. Press **B** to go back. The list includes minimized apps and skips hidden windows. Home and Switch apps request a return to the desktop if Xbox mode is active. Other apps keep running and may still respond to the controller or continue playback.
+When Game Bar shortcuts are enabled, the controller guide appears on first launch. Press **A** on **Turn off shortcuts** to disable Game Bar's Xbox button and View + Menu bindings for your Windows account. Press **B** to leave them unchanged. You can always reopen this page with **View + X** at Home or **Y → Controller guide**.
 
-### Windows prompts and Plex for Windows
+The change persists after you quit. It sets only `UseNexusForGameBarEnabled` and `GamepadNexusChordEnabled` to zero in `HKCU\Software\Microsoft\GameBar`. Press **X** in the guide to verify or reverse the change in Windows Settings. Look for **Allow your controller to open Game Bar** and **Use View + Menu as Guide button in apps** where available. Sign out and back in if Windows keeps using the previous settings.
 
-Pointer controls turn on automatically when the Plex desktop player is in front. **View + X** toggles them for the current window. In another app or a normal Windows dialog, hold View, tap X, and release both to enable the controls. On the launcher, this combination opens the controller guide. Changing windows resets the manual override.
+Living Room never binds the Xbox logo. The foreground app needs its own support for that button. Windows can still reserve it in [Xbox mode](#xbox-mode). If Steam takes focus outside Steam, check **Steam → Settings → Controller → Guide Button Focuses Steam**. If a button produces two actions, check Steam Input's Desktop Layout or other controller remappers. Living Room reads XInput and cannot block another app from reading the same controller.
 
-| Controller | Pointer controls |
+### From the couch
+
+| Controller | Action |
 | --- | --- |
-| Left stick and A | Move the pointer and click in the active window |
+| Hold View + Menu for one second | Return home |
+| Hold Menu + LB + RB for one second | Alternate Home shortcut |
+| View + Y | Switch apps with the D-pad, A to select or B to go back |
+| View + LB | Quick Alt+Tab |
+| View + B | Start menu |
+| View + RB | File Explorer |
+| View + LS | Windows Search with the virtual keyboard on recognized search windows |
+| View + RS | Show or restore the desktop |
+| View + X outside Living Room | Toggle pointer controls for the current window |
+| View + A outside Living Room | Open or dismiss the keyboard for the active window |
+
+At Home, use the D-pad or left stick to choose **Steam** or **Xbox** and **A** to open it. **X** switches apps, **Y** opens Settings and **B** minimizes Living Room. Go to **Settings → Quit launcher** to stop shortcuts. With a physical keyboard, use arrows, Enter, Esc, F1 for Settings, F2 to switch apps and Ctrl+Alt+Home to return.
+
+### Windows controls
+
+Start, Search, Explorer, Settings, common Windows dialogs, Notepad and supported browsers (Edge, Chrome and Firefox) enable pointer controls automatically. Other apps, including Steam, Xbox and games, keep their native controls. Use **View + X** to switch modes when needed. Changing the foreground window resets the override and waits for neutral input.
+
+| Controller | Windows action |
+| --- | --- |
+| Left stick | Move the pointer, with fine control near the center |
+| A / press RS | Click / right-click |
+| Hold RT and move the left stick | Drag, then release RT to drop |
 | Right stick up or down | Scroll |
 | D-pad | Arrow keys |
-| LB and RB | Previous and next control (Shift+Tab and Tab) |
-| X | Space for a checkbox or play/pause where supported |
-| Y | Enter |
-| B | Escape |
+| LB / RB | Previous / next control (Shift+Tab / Tab) |
+| X / Y / B | Space / Enter / Escape |
+| Press LS | Backspace |
 
-For an app's network permission prompt, review the app name and the requested networks. Use **LB/RB** to move, **X** to change a checkbox, and **Y** only when the desired button is selected. Living Room never chooses a network or grants permission automatically. [Windows restricts input to higher-privilege windows](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput). A protected security prompt or a dimmed UAC screen can require a physical mouse or keyboard.
+Clicks target the active window, its standard menus or the taskbar. Use **View + Y** to focus a different window. For an app's network permission prompt, review the app name and requested networks. Use LB/RB to move, X to change a checkbox and Y only when the desired button is selected. Living Room never grants access automatically. [Windows restricts input to higher-privilege windows](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput). Secure UAC screens, sign-in screens or protected prompts may require physical input.
 
-Plex HTPC uses its own controller bindings. If you see a browser player or a different Plex build, use **View + X** manually.
+### Type without a keyboard
 
-### Xbox logo button
+![Living Room controller keyboard](docs/keyboard.png)
 
-Living Room never binds the Xbox logo (Guide) button. From **Settings → Controller guide → Open Game Bar settings**, turn off **Allow your controller to open Game Bar** and **Use View + Menu as Guide button in apps** if shown. With Windows Settings in front, use **View + X** for pointer controls. If Steam takes the button outside Steam, check **Steam → Settings → Controller → Guide Button Focuses Steam**. Windows and other apps can reserve the logo button even when Living Room leaves it alone.
+Focus a field and press **View + A**. Release both, then use the D-pad or left stick to move and **A** to type. **LB** toggles uppercase, **Y** toggles symbols, **RB** inserts a space, and **X** erases. Press **RS** to move the keyboard between the top and bottom of the screen. The bottom row includes Tab, cursor keys, Delete and Enter. **B** closes without submitting. Enter sends the key and closes.
+
+The keyboard supports printable English ASCII. It sends individual keys straight to the active window, without copying or keeping the text. Focus changes between windows and controller disconnection close it. Reopen it after switching windows. Some games with exclusive fullscreen or custom input may ignore simulated keystrokes or hide the overlay.
 
 ## What each tile opens
 
 | Tile | Destination |
 | --- | --- |
-| Steam | Installed Steam client in Big Picture. Turn off **Steam Big Picture** in Settings for the regular window. |
-| Xbox | Xbox mode on supported Windows 11 PCs, with the installed Xbox app as a fallback. |
-| Netflix | The Windows app, with [Netflix in the browser](https://www.netflix.com/browse) as a fallback. |
-| Plex | Plex HTPC first, then Plex desktop in common Windows install folders, then [Plex Web](https://app.plex.tv/desktop/). |
-| YouTube TV | [YouTube TV](https://tv.youtube.com/) in a separate Chrome app window when Chrome is in a standard install location. Otherwise it uses your default browser. |
-
-For YouTube TV, sign in to your membership in Chrome first. If you use the browser fallback, check [Google's list of supported browsers](https://support.google.com/youtubetv/answer/7129767?co=GENIE.Platform%3DDesktop). The launcher never asks for your credentials.
+| Steam | Steam Big Picture. Turn off **Steam Big Picture** for the regular window. |
+| Xbox | The regular Xbox app by default. Turn on **Launch in Xbox mode** to use the dedicated Windows 11 experience. |
 
 ## Xbox mode
 
 Install or update Xbox from the Microsoft Store. On a supported Windows 11 PC, open **Settings → Gaming → Xbox mode** and enable it. If you see **Choose home app**, choose Xbox. Leave Xbox mode startup off if you want Living Room at sign-in. See [Microsoft's Xbox mode guide](https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/10/windows-gaming-full-screen-experience) for availability and setup.
 
-The Xbox tile checks Windows for Xbox mode support and sends **Win+F11** when the mode is available and inactive. It opens the regular Xbox app if the feature is unavailable or if the launcher stays in front for four seconds without entering the mode. Turn off **Launch in Xbox mode** in Living Room settings to open Xbox as a normal desktop app.
+With **Launch in Xbox mode** enabled, the Xbox tile checks Windows for Xbox mode support and sends **Win+F11** when the mode is available and inactive. It opens the regular Xbox app if the feature is unavailable or if the launcher stays in front for four seconds without entering the mode. Turn off **Launch in Xbox mode** in Living Room settings to open Xbox as a normal desktop app.
 
 Home checks whether Xbox mode is active even if Windows started it. If Windows captures **View + Menu**, hold **Menu + LB + RB** for one second. If the launcher cannot receive controller input in Xbox mode, hold the Xbox button to open Task View and select **Windows desktop**, or press **Win+F11**. Xbox mode can reserve the Guide button and limit desktop shortcuts.
 
@@ -110,18 +117,18 @@ cargo build --release --locked --target x86_64-pc-windows-msvc
 
 The binary is at `target/x86_64-pc-windows-msvc/release/living-room.exe`. This build links the Visual C++ runtime statically. Pass `--windowed` to try the interface in a window. On macOS, `cargo run --locked` starts a windowed UI preview with app launching and Windows startup disabled.
 
-The Windows implementation is in `src/platform.rs`. Startup uses the [current user's Run key](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) with value name `LivingRoomLauncher`. Clock and Steam preferences live in `HKCU\Software\LivingRoomLauncher`. The other modules cover controller input, menu behavior, and drawing.
+The Windows implementation is in `src/platform.rs`. Startup uses the [current user's Run key](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) with value name `LivingRoomLauncher`. Clock and launcher preferences live in `HKCU\Software\LivingRoomLauncher`. The other modules cover controller input, menu behavior, and drawing.
 
 ## Windows CI and releases
 
 [GitHub Actions](https://github.com/quarterpound/living-room/actions/workflows/windows.yml) runs formatting, Clippy, tests and a release build on Windows for branch pushes and pull requests. Download the **windows-x64** artifact from a successful run for the portable ZIP and its SHA-256 checksum. **Run workflow** builds a selected branch without publishing a release.
 
-To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.6.0 use
+To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.7.0 use
 
 ```sh
 git push origin main
-git tag -a v0.6.0 -m "Living Room v0.6.0"
-git push origin v0.6.0
+git tag -a v0.7.0 -m "Living Room v0.7.0"
+git push origin v0.7.0
 ```
 
 The tag build checks that the version matches, then publishes the tested ZIP and checksum to GitHub Releases. Keep the ZIP name and root `living-room.exe` entry stable. The new launcher acknowledges startup in `updates::finish_restart` before taking over the global hotkey. The offline tests exercise this handoff in temporary copies of the test executable. Run `cargo test --locked live_ -- --ignored --nocapture` to check GitHub and verify the current download without installing it.
@@ -139,4 +146,4 @@ The release workflow supports optional [Microsoft Artifact Signing](https://gith
 
 ## Artwork
 
-The Steam and Xbox marks come from [Simple Icons v11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0). The [Plex](https://commons.wikimedia.org/wiki/File:Plex_logo_2022_full-color-on-black.svg) and [YouTube TV](https://commons.wikimedia.org/wiki/File:YouTube_TV_logo_2024.svg) wordmarks come from Wikimedia Commons. The Netflix N is drawn with SVG paths. The service names and marks belong to their respective owners. The interface uses [Manrope](https://github.com/googlefonts/manrope) under the SIL Open Font License. The source folder includes the wallpaper and its generation prompt.
+The Steam and Xbox marks come from [Simple Icons v11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0). The service names and marks belong to their respective owners. The interface uses [Manrope](https://github.com/googlefonts/manrope) under the SIL Open Font License. The source folder includes the wallpaper and its generation prompt.
