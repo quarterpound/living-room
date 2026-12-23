@@ -4,13 +4,32 @@ Living Room — third-party notices
 ab_glyph v0.2.33 | Apache-2.0
 ab_glyph_rasterizer v0.1.10 | Apache-2.0
 arboard v3.7.0 | MIT OR Apache-2.0
+block-buffer v0.12.3 | MIT OR Apache-2.0
+constant_time_eq v0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0
+cpufeatures v0.3.2 | MIT OR Apache-2.0
+crypto-common v0.2.2 | MIT OR Apache-2.0
+digest v0.11.3 | MIT OR Apache-2.0
+equivalent v1.0.3 | Apache-2.0 OR MIT
+fastrand v2.5.0 | Apache-2.0 OR MIT
 fdeflate v0.3.7 | MIT OR Apache-2.0
+getrandom v0.4.4 | MIT OR Apache-2.0
+hashbrown v0.17.2 | MIT OR Apache-2.0
+hybrid-array v0.4.16 | MIT OR Apache-2.0
 image v0.25.10 | MIT OR Apache-2.0
+indexmap v2.15.0 | Apache-2.0 OR MIT
 miniz_oxide v0.8.9 | MIT OR Zlib OR Apache-2.0
 miniz_oxide v0.9.1 | MIT OR Zlib OR Apache-2.0
 owned_ttf_parser v0.25.3 | Apache-2.0
 pin-project-lite v0.2.19 | Apache-2.0 OR MIT
 raw-window-handle v0.6.2 | MIT OR Apache-2.0 OR Zlib
+sha2 v0.11.3 | MIT OR Apache-2.0
+tempfile v3.27.0 | MIT OR Apache-2.0
+typed-path v0.13.0 | MIT OR Apache-2.0
+typenum v1.20.1 | MIT OR Apache-2.0
+windows-link v0.101.0 | MIT OR Apache-2.0
+windows-sys v0.101.0 | MIT OR Apache-2.0
+zeroize v1.9.2 | Apache-2.0 OR MIT
+zeroize_derive v1.5.0 (proc-macro) | Apache-2.0 OR MIT
 
 Apache License
                            Version 2.0, January 2004
@@ -4657,3 +4676,29 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+========================================================================
+zip v9.10.1 | MIT
+
+The MIT License (MIT)
+
+Copyright (c) 2014 Mathijs van de Nes
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

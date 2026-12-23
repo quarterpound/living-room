@@ -58,7 +58,13 @@ fn main() -> eframe::Result {
             ..Default::default()
         },
         Box::new(|cc| {
-            let app = Launcher::new(&cc.egui_ctx);
+            let mut app = Launcher::new(&cc.egui_ctx);
+            if updates::finish_restart() {
+                app.notice = Some((
+                    concat!("Updated to v", env!("CARGO_PKG_VERSION")).into(),
+                    Instant::now() + Duration::from_secs(5),
+                ));
+            }
             #[cfg(windows)]
             let app = Launcher {
                 pads: Some(gamepad::listen(cc)),
@@ -103,6 +109,13 @@ impl Launcher {
     }
 
     fn handle(&mut self, ctx: &Context, action: Action) {
+        if self.updates.busy() {
+            if action == Action::Back {
+                self.updates.cancel();
+                ctx.request_repaint();
+            }
+            return;
+        }
         let now = Instant::now();
         #[cfg(windows)]
         if self.xbox_pending.is_some() {
@@ -161,7 +174,9 @@ impl Launcher {
                 {
                     self.xbox_pending = None;
                 }
-                self.menu.settings_row = None;
+                if !self.updates.busy() {
+                    self.menu.settings_row = None;
+                }
                 self.notice = None;
                 // winit only focuses visible, non-minimized windows.
                 ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
@@ -202,7 +217,11 @@ fn keyboard(event: &Event) -> Option<Action> {
 
 impl eframe::App for Launcher {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
-        self.updates.poll();
+        self.updates.poll(ctx);
+        if self.updates.busy() && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.updates.cancel();
+        }
         let (focused, moved, key) = ctx.input(|i| {
             (
                 i.focused && i.viewport().minimized != Some(true),

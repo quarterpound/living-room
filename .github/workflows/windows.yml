@@ -97,5 +97,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Living Room $GITHUB_REF_NAME" --generate-notes \
-            --notes "Download **LivingRoom-Windows-x64.zip**, extract it, and run **living-room.exe**. To upgrade, quit the launcher first and replace the files in the same folder." \
+            --notes "From v0.4.0 onward, choose **Settings → Check for updates → Download & restart**. For a first install or an older version, quit the launcher, extract **LivingRoom-Windows-x64.zip** into your launcher folder and run **living-room.exe**." \
             LivingRoom-Windows-x64.zip LivingRoom-Windows-x64.zip.sha256

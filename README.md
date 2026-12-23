@@ -16,9 +16,13 @@ The launcher leaves Windows sign-in and the desktop intact. Turn off **Start at 
 
 ## Updates
 
-Open **Settings → Check for updates** with **Y** or **F1**. The installed version appears beside the Settings heading. The check contacts the public GitHub Releases API only when selected. It compares stable versions and looks for a completed Windows ZIP. No Git client or GitHub account is required.
+1. Press **Y** or **F1** to open Settings. Choose **Check for updates** with **A** or **Enter**.
+2. If a newer stable version is available, select **Download & restart**. You can cancel during the download with **B**, **Esc**, or the on-screen button.
+3. Living Room checks the download size and SHA-256 digest against GitHub's release metadata, then checks the Windows x64 executable inside the ZIP. It replaces the launcher in the same folder and restarts automatically. The old launcher stays open until the replacement initializes. If the new copy fails to start, Living Room tries to restore the previous executable.
 
-If a new version is available, select **View release on GitHub** to open the download page. Download the ZIP, select **Settings → Quit launcher**, and extract the new files over the old ones in the same folder. Run `living-room.exe` again. Your saved settings and startup path stay in place.
+Checks run only when selected and require no Git client or GitHub account. Keep the launcher in a folder your Windows account can write to. Your settings, sign-in path and other files stay in place. If Windows blocks the update, close any extra copies and retry. If you see **Backup in update folder**, quit Living Room and restore `previous.exe` from the `.living-room-update-…` folder beside it under the original executable name.
+
+**Upgrading from v0.3.0 or earlier?** Quit Living Room and extract the [latest ZIP](https://github.com/quarterpound/living-room/releases/latest/download/LivingRoom-Windows-x64.zip) over the existing files once. In-app installation is available starting with v0.4.0.
 
 ## Controls
 
@@ -74,15 +78,15 @@ The Windows implementation is in `src/platform.rs`. Startup uses the [current us
 
 [GitHub Actions](https://github.com/quarterpound/living-room/actions/workflows/windows.yml) runs formatting, Clippy, tests and a release build on Windows for branch pushes and pull requests. Download the **windows-x64** artifact from a successful run for the portable ZIP and its SHA-256 checksum. **Run workflow** builds a selected branch without publishing a release.
 
-To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.4.0 use
+To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.5.0 use
 
 ```sh
 git push origin main
-git tag -a v0.4.0 -m "Living Room v0.4.0"
-git push origin v0.4.0
+git tag -a v0.5.0 -m "Living Room v0.5.0"
+git push origin v0.5.0
 ```
 
-The tag build checks that the version matches, then publishes the tested ZIP and checksum to GitHub Releases. Run `cargo test --locked live_release_check -- --ignored --nocapture` to exercise the live update endpoint. The normal test suite runs offline.
+The tag build checks that the version matches, then publishes the tested ZIP and checksum to GitHub Releases. Keep the ZIP name and root `living-room.exe` entry stable. The new launcher acknowledges startup in `updates::finish_restart` before taking over the global hotkey. The offline tests exercise this handoff in temporary copies of the test executable. Run `cargo test --locked live_ -- --ignored --nocapture` to check GitHub and verify the current download without installing it.
 
 ## Artwork
 

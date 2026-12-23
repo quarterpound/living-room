@@ -228,6 +228,9 @@ impl Launcher {
         }
 
         if settings {
+            if self.updates.busy() {
+                return self.update_dialog(ui, screen, s);
+            }
             action = self.settings_dialog(ui, screen, s, moved);
         }
         let hints = pos2(center.x, screen.bottom() - 87.0 * s);
@@ -246,6 +249,74 @@ impl Launcher {
             p.galley(rect.min, text, WHITE);
         }
         action
+    }
+
+    fn update_dialog(&self, ui: &Ui, screen: Rect, s: f32) -> Option<Action> {
+        let p = ui.painter();
+        let center = screen.center();
+        let panel = Rect::from_center_size(center, vec2(738.0, 318.0) * s);
+        p.rect_filled(screen, 0.0, Color32::from_black_alpha(168));
+        p.rect_filled(panel, 34.0 * s, Color32::from_rgb(16, 27, 47));
+        p.rect_stroke(
+            panel,
+            34.0 * s,
+            Stroke::new(1.5 * s, Color32::from_white_alpha(45)),
+            StrokeKind::Inside,
+        );
+        let (label, percent) = self.updates.row();
+        let track = Rect::from_center_size(center - vec2(0.0, 14.0 * s), vec2(626.0, 14.0) * s);
+        p.text(
+            track.left_center() - vec2(0.0, 66.0 * s),
+            Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(38.0 * s),
+            WHITE,
+        );
+        p.text(
+            track.right_center() - vec2(0.0, 66.0 * s),
+            Align2::RIGHT_CENTER,
+            percent,
+            FontId::proportional(30.0 * s),
+            WHITE,
+        );
+        p.rect_filled(track, 7.0 * s, Color32::from_white_alpha(36));
+        let mut fill = track;
+        fill.set_width(track.width() * self.updates.progress());
+        p.rect_filled(fill, 7.0 * s, Color32::from_rgb(67, 167, 255));
+        let button_pos = center + vec2(0.0, 76.0 * s);
+        if self.updates.can_cancel() {
+            let cancel = Rect::from_center_size(button_pos, vec2(275.0, 68.0) * s);
+            let response = button(ui, cancel, "cancel-download");
+            p.rect_filled(
+                cancel,
+                16.0 * s,
+                Color32::from_white_alpha(if response.hovered() { 55 } else { 24 }),
+            );
+            let label = if self.controller {
+                "B   Cancel"
+            } else {
+                "Esc   Cancel"
+            };
+            p.text(
+                button_pos,
+                Align2::CENTER_CENTER,
+                label,
+                FontId::proportional(28.0 * s),
+                WHITE,
+            );
+            if response.clicked() {
+                return Some(Action::Back);
+            }
+        } else {
+            p.text(
+                button_pos,
+                Align2::CENTER_CENTER,
+                "Living Room will reopen automatically.",
+                FontId::proportional(26.0 * s),
+                Color32::from_rgb(175, 198, 228),
+            );
+        }
+        None
     }
 
     fn settings_dialog(&mut self, ui: &Ui, screen: Rect, s: f32, moved: bool) -> Option<Action> {
