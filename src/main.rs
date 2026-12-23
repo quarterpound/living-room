@@ -139,13 +139,11 @@ impl Launcher {
         if self.guide {
             match action {
                 Action::Back | Action::Settings => self.guide = false,
-                Action::Open => {
-                    if !platform::game_bar_settings() {
-                        self.notice = Some((
-                            "Open Windows Settings > Gaming > Game Bar.".into(),
-                            now + Duration::from_secs(4),
-                        ));
-                    }
+                Action::Open if !platform::game_bar_settings() => {
+                    self.notice = Some((
+                        "Open Windows Settings > Gaming > Game Bar.".into(),
+                        now + Duration::from_secs(4),
+                    ));
                 }
                 _ => {}
             }
