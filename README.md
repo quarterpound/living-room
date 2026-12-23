@@ -14,6 +14,16 @@ Open Steam, Xbox, Netflix, Plex and YouTube TV from one full-screen menu on a Wi
 
 The launcher leaves Windows sign-in and the desktop intact. Turn off **Start at sign-in** before moving or deleting the executable. After moving it, open it at the new location and turn the switch back on.
 
+### Windows asks to allow changes every time
+
+Living Room and its updater work without administrator rights. If you see [User Account Control](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works), check the program name and path in **Show more details**. Decline the request if you weren't expecting it. For `living-room.exe` specifically, try these steps.
+
+1. In File Explorer, right-click `living-room.exe` and open **Properties → Compatibility**. Clear **Run this program as an administrator** if checked.
+2. If you use a shortcut, also clear **Run as administrator** under **Properties → Shortcut → Advanced**. Try opening the EXE directly from File Explorer.
+3. For in-app updates, keep the extracted files in a folder your account can write to, such as `%LOCALAPPDATA%\LivingRoom`. If you move the launcher, update the sign-in setting as described above.
+
+Keep UAC enabled. A [verified publisher](#windows-publisher-and-signing) identifies who signed an executable. Windows still asks for consent when a program requests administrator access.
+
 ## Updates
 
 1. Press **Y** or **F1** to open Settings. Choose **Check for updates** with **A** or **Enter**.

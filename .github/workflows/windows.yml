@@ -56,6 +56,21 @@ jobs:
       - name: Build
         run: cargo +stable build --locked --release
 
+      - name: Verify that the launcher requests no elevation
+        shell: pwsh
+        run: |
+          $exe = (Get-Item "target/$env:CARGO_BUILD_TARGET/release/living-room.exe").FullName
+          $mt = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\mt.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$mt) { throw 'Missing Windows SDK manifest tool.' }
+          & $mt.FullName -nologo "-inputresource:$exe;#1" "-out:$env:RUNNER_TEMP\launcher.manifest"
+          if ($LASTEXITCODE) { throw 'Could not read the application manifest.' }
+          [xml]$manifest = Get-Content -Raw "$env:RUNNER_TEMP\launcher.manifest"
+          $request = $manifest.assembly.trustInfo.security.requestedPrivileges.requestedExecutionLevel
+          if ($request.level -cne 'asInvoker' -or $request.uiAccess -cne 'false') {
+            throw 'Living Room must use asInvoker with UIAccess disabled.'
+          }
+
       - name: Package portable launcher
         shell: pwsh
         run: |
