@@ -1,0 +1,9 @@
+# Twilight
+
+Generated with the built-in imagegen tool. The prompt was
+
+Use case: stylized-concept
+Asset type: full-bleed 16:9 landscape wallpaper artwork, 2560x1440, by itself with no interface
+Primary request: A very beautiful, quiet wide cinematic digital landscape illustration of a remote alpine lake at blue hour, moments after sunset. A small ivory crescent moon and a sprinkling of pinprick stars in an immense deep indigo blue sky, a few slim sweeping painterly cloud streaks lit peach pink at the bottom. Jagged layered distant mountain ranges, the highest peaks left and right with lavender, tangerine sunlit edges, a low glowing apricot and coral horizon in the valley between. Steep midnight blue pine-covered shores frame a smooth still lake with long horizontal painterly reflected ripples of light. In the lower right, close to the water's edge, one tiny woodland A-frame cabin with a steep roof and glowing amber windows surrounded by silhouetted firs and a small orange reflection. Cozy, secluded, vast, peaceful.
+Composition/framing: elevated viewpoint, very wide landscape, edge-to-edge. The crescent and twilight sky and illuminated mountain peaks are all clearly visible in the UPPER THIRD. The middle horizontal band is open misty blue foothills receding into the distance, low detail and simple. Bottom third is dark water and reflections with the tiny cabin on its shore at x=81%, y=76%. Very dark foreground on bottom and edges. Partial pines on the far edges. Avoid bright light near the top corners.
+Style/medium: exceptionally art-directed indie game environment painting, elegant crisp shapes, selective fine hand-painted detail with subtle grain, moody atmospheric perspective. Lush inky ultramarine, cool luminous periwinkle, dusky warm coral, deep navy blue. Sublime contrast, restrained, sophisticated. No humans, no boats, no text, no numerals, no UI, no logos, no borders, no watermark, no collage.

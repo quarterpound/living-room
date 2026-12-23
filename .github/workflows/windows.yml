@@ -1,0 +1,97 @@
+name: Windows
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  build:
+    name: Test and build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $package = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0]
+          if ($env:GITHUB_REF_NAME -cne "v$($package.version)" -or $package.version -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'A stable release tag must match the Cargo.toml version, for example v0.2.0.'
+          }
+
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/release
+          key: windows-x64-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+
+      - name: Check formatting
+        run: cargo +stable fmt --check
+      - name: Lint
+        run: cargo +stable clippy --locked --release --all-targets -- -D warnings
+      - name: Test
+        run: cargo +stable test --locked --release
+      - name: Build
+        run: cargo +stable build --locked --release
+
+      - name: Package portable launcher
+        shell: pwsh
+        run: |
+          $zip = 'LivingRoom-Windows-x64.zip'
+          Compress-Archive -Path 'target/release/living-room.exe','README.md','THIRD-PARTY-NOTICES.txt' -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$zip.sha256" -Value "$hash  $zip" -Encoding ascii
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            LivingRoom-Windows-x64.zip
+            LivingRoom-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  release:
+    name: Publish GitHub release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+      - name: Verify package
+        run: |
+          sha256sum --check LivingRoom-Windows-x64.zip.sha256
+          unzip -t LivingRoom-Windows-x64.zip
+      - name: Publish tagged build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Living Room $GITHUB_REF_NAME" --generate-notes \
+            --notes "Download **LivingRoom-Windows-x64.zip**, extract it, and run **living-room.exe**. To upgrade, quit the launcher first and replace the files in the same folder." \
+            LivingRoom-Windows-x64.zip LivingRoom-Windows-x64.zip.sha256
