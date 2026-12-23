@@ -1,6 +1,6 @@
 [package]
 name = "living-room"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "A full-screen living room launcher for Windows"
 repository = "https://github.com/quarterpound/living-room"

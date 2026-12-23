@@ -55,11 +55,11 @@ For YouTube TV, sign in to your membership in Chrome first. If you use the brows
 Use stable Rust with the Windows MSVC toolchain and the Windows SDK. From this directory run
 
 ```sh
-cargo test --locked
-cargo build --release --locked
+cargo test --locked --target x86_64-pc-windows-msvc
+cargo build --release --locked --target x86_64-pc-windows-msvc
 ```
 
-The binary is at `target/release/living-room.exe`. Pass `--windowed` to try the interface in a window. On macOS, `cargo run --locked` starts a windowed UI preview with app launching and Windows startup disabled.
+The binary is at `target/x86_64-pc-windows-msvc/release/living-room.exe`. This build links the Visual C++ runtime statically. Pass `--windowed` to try the interface in a window. On macOS, `cargo run --locked` starts a windowed UI preview with app launching and Windows startup disabled.
 
 The Windows implementation is in `src/platform.rs`. Startup uses the [current user's Run key](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) with value name `LivingRoomLauncher`. Clock and Steam preferences live in `HKCU\Software\LivingRoomLauncher`. The other modules cover controller input, menu behavior, and drawing.
 
