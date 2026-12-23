@@ -232,6 +232,9 @@ impl Launcher {
         }
         let hints = pos2(center.x, screen.bottom() - 87.0 * s);
         controls(p, hints, s, self.controller, settings);
+        if !settings && self.notice.is_none() {
+            home_guide(p, hints - vec2(0.0, 112.0 * s), s, self.hotkey);
+        }
         if let Some((message, _)) = &self.notice {
             let text = p.layout_no_wrap(message.clone(), FontId::proportional(26.0 * s), WHITE);
             let rect = Rect::from_center_size(hints - vec2(0.0, 116.0 * s), text.size());
@@ -363,16 +366,89 @@ impl Launcher {
     }
 }
 
+fn home_guide(p: &Painter, center: Pos2, s: f32, hotkey: bool) {
+    let shortcut = if hotkey {
+        "Ctrl + Alt + Home"
+    } else {
+        "Alt + Tab"
+    };
+    let parts = [
+        "Back to Living Room",
+        "Hold",
+        "View",
+        "+",
+        "Menu",
+        "for 1s",
+        "or",
+        shortcut,
+    ];
+    let labels =
+        parts.map(|part| p.layout_no_wrap(part.into(), FontId::proportional(26.0 * s), WHITE));
+    let widths = [0.0, 0.0, 64.0, 0.0, 64.0, 0.0, 0.0, 32.0];
+    let gaps = [35.0, 16.0, 12.0, 12.0, 16.0, 22.0, 22.0, 0.0];
+    let total = labels
+        .iter()
+        .enumerate()
+        .map(|(i, label)| label.size().x + (widths[i] + gaps[i]) * s)
+        .sum::<f32>();
+    let mut x = center.x - total * 0.5;
+    let y = center.y;
+    let stroke = Stroke::new(2.4 * s, WHITE);
+    p.rect_filled(
+        Rect::from_center_size(center, vec2(total + 64.0 * s, 80.0 * s)),
+        40.0 * s,
+        Color32::from_black_alpha(90),
+    );
+    for (i, label) in labels.into_iter().enumerate() {
+        let width = label.size().x + widths[i] * s;
+        if widths[i] != 0.0 {
+            let cap = Rect::from_center_size(pos2(x + width * 0.5, y), vec2(width, 46.0 * s));
+            p.rect_filled(cap, 12.0 * s, Color32::from_white_alpha(26));
+            p.rect_stroke(
+                cap,
+                12.0 * s,
+                Stroke::new(1.5 * s, Color32::from_white_alpha(175)),
+                StrokeKind::Inside,
+            );
+        }
+        let icon = pos2(x + 28.0 * s, y);
+        if i == 2 {
+            let back = Rect::from_center_size(icon + vec2(4.0, -4.0) * s, vec2(19.0, 14.0) * s);
+            let front = back.translate(vec2(-8.0, 8.0) * s);
+            p.rect_stroke(back, 1.0 * s, stroke, StrokeKind::Middle);
+            p.rect_filled(front, 1.0 * s, Color32::from_rgb(37, 46, 62));
+            p.rect_stroke(front, 1.0 * s, stroke, StrokeKind::Middle);
+        } else if i == 4 {
+            for offset in [-8.0, 0.0, 8.0] {
+                p.line_segment(
+                    [
+                        icon + vec2(-12.0, offset) * s,
+                        icon + vec2(12.0, offset) * s,
+                    ],
+                    stroke,
+                );
+            }
+        }
+        let inset = if matches!(i, 2 | 4) {
+            48.0
+        } else {
+            widths[i] * 0.5
+        };
+        p.galley(pos2(x + inset * s, y - label.size().y * 0.5), label, WHITE);
+        x += width + gaps[i] * s;
+    }
+}
+
 fn controls(p: &Painter, center: Pos2, s: f32, pad: bool, settings: bool) {
     let bindings: &[(&str, &str)] = match (pad, settings) {
-        (true, false) => &[
-            ("A", "Open"),
-            ("Y", "Settings"),
-            ("B", "Desktop"),
-            ("View + Menu", "Hold 1s for Home"),
-        ],
+        (true, false) => &[("A", "Open"), ("Y", "Settings"), ("B", "Desktop")],
         (true, true) => &[("A", "Select"), ("B", "Back")],
-        (false, false) => &[("Enter", "Open"), ("F1", "Settings"), ("Esc", "Desktop")],
+        (false, false) => &[
+            ("Enter", "Open"),
+            ("F1", "Settings"),
+            ("F11", "Fullscreen"),
+            ("Esc", "Desktop"),
+        ],
         (false, true) => &[("Enter", "Select"), ("Esc", "Back")],
     };
     let mut hints = Vec::new();

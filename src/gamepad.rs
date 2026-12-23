@@ -1,10 +1,22 @@
 use crate::menu::Action;
 use std::time::{Duration, Instant};
 #[cfg(windows)]
-use {eframe::egui::Context, std::sync::mpsc, windows::Win32::UI::Input::XboxController::*};
+use {
+    raw_window_handle::{HasWindowHandle, RawWindowHandle},
+    std::sync::mpsc,
+    windows::Win32::{
+        Foundation::HWND,
+        UI::{
+            Input::{KeyboardAndMouse::*, XboxController::*},
+            WindowsAndMessaging::*,
+        },
+    },
+};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Input {
+    #[cfg(windows)]
+    Hotkey(bool),
     Home,
     Navigate(Action),
 }
@@ -84,11 +96,58 @@ fn action(pad: XINPUT_GAMEPAD) -> Option<Action> {
     .or_else(|| stick(pad.sThumbLX, pad.sThumbLY))
 }
 
-// Keep XInput off the render thread. An idle launcher need only redraw the clock.
 #[cfg(windows)]
-pub fn listen(ctx: Context) -> mpsc::Receiver<(bool, Option<Input>)> {
+pub type Receiver = mpsc::Receiver<(bool, Option<Input>)>;
+
+#[cfg(windows)]
+fn restore(window: Option<isize>) {
+    if crate::xbox::leave() {
+        // Allow the shell to switch desktops before bringing the launcher forward.
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_millis(75));
+            if !crate::xbox::active() {
+                break;
+            }
+        }
+    }
+    let Some(raw) = window else { return };
+    // A minimized window may not repaint, so wake it from the input thread first.
+    // Check ownership in case the window has been closed and its handle reused.
+    unsafe {
+        let hwnd = HWND(raw as *mut _);
+        let mut owner = 0;
+        GetWindowThreadProcessId(hwnd, Some(&mut owner));
+        if owner == std::process::id() {
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindowAsync(hwnd, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+}
+
+// Keep global input off the render thread, even when Steam covers the launcher.
+#[cfg(windows)]
+pub fn listen(cc: &eframe::CreationContext<'_>) -> Receiver {
+    let ctx = cc.egui_ctx.clone();
+    let window = match cc.window_handle().map(|handle| handle.as_raw()) {
+        Ok(RawWindowHandle::Win32(handle)) => Some(handle.hwnd.get()),
+        _ => None,
+    };
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
+        // A thread-owned hotkey doesn't depend on the window having focus.
+        let registered = unsafe {
+            RegisterHotKey(
+                None,
+                1,
+                MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
+                VK_HOME.0.into(),
+            )
+            .is_ok()
+        };
+        let _ = tx.send((false, Some(Input::Hotkey(registered))));
+        ctx.request_repaint();
         let mut pads: [Option<Pad>; 4] = Default::default();
         let mut scan_at = Instant::now();
         let mut connected = false;
@@ -99,7 +158,14 @@ pub fn listen(ctx: Context) -> mpsc::Receiver<(bool, Option<Input>)> {
             if scan {
                 scan_at = now + Duration::from_secs(1);
             }
-            let mut input = None;
+            let mut message = MSG::default();
+            let home = registered
+                && unsafe {
+                    PeekMessageW(&mut message, None, WM_HOTKEY, WM_HOTKEY, PM_REMOVE).as_bool()
+                }
+                && message.message == WM_HOTKEY
+                && message.wParam.0 == 1;
+            let mut input = home.then_some(Input::Home);
             for (index, pad) in pads.iter_mut().enumerate() {
                 if pad.is_none() && !scan {
                     continue;
@@ -123,6 +189,9 @@ pub fn listen(ctx: Context) -> mpsc::Receiver<(bool, Option<Input>)> {
                 }
             }
             let present = pads.iter().any(Option::is_some);
+            if input == Some(Input::Home) {
+                restore(window);
+            }
             if input.is_some() || present != connected {
                 connected = present;
                 if tx.send((connected, input)).is_err() {
@@ -131,13 +200,16 @@ pub fn listen(ctx: Context) -> mpsc::Receiver<(bool, Option<Input>)> {
                 ctx.request_repaint();
             }
             let interval = if !connected {
-                200
+                80
             } else if focused {
                 16
             } else {
                 50
             };
             std::thread::sleep(Duration::from_millis(interval));
+        }
+        if registered {
+            let _ = unsafe { UnregisterHotKey(None, 1) };
         }
     });
     rx

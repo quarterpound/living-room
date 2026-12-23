@@ -7,6 +7,8 @@ mod menu;
 mod platform;
 mod updates;
 mod view;
+#[cfg(any(windows, test))]
+mod xbox;
 
 use eframe::egui::{self, Context, Event, Key, ViewportCommand};
 use menu::{Action, Effect, Menu, Setting};
@@ -31,23 +33,39 @@ mod platform {
     }
 }
 
+fn viewport(fullscreen: bool) -> egui::ViewportBuilder {
+    let viewport = egui::ViewportBuilder::default().with_fullscreen(fullscreen);
+    // egui-winit reapplies an explicit inner size after creating the fullscreen window.
+    if fullscreen {
+        viewport
+    } else {
+        viewport
+            .with_inner_size([1280.0, 720.0])
+            .with_min_inner_size([800.0, 450.0])
+    }
+}
+
 fn main() -> eframe::Result {
     let fullscreen = cfg!(windows) && !std::env::args_os().any(|a| a == "--windowed");
     let icon =
         eframe::icon_data::from_png_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/icon.png")))
             .unwrap();
-    let viewport = egui::ViewportBuilder::default()
-        .with_inner_size([1280.0, 720.0])
-        .with_min_inner_size([800.0, 450.0])
-        .with_icon(icon)
-        .with_fullscreen(fullscreen);
+    let viewport = viewport(fullscreen).with_icon(icon);
     eframe::run_native(
         "Living Room",
         eframe::NativeOptions {
             viewport,
             ..Default::default()
         },
-        Box::new(|cc| Ok(Box::new(Launcher::new(&cc.egui_ctx)))),
+        Box::new(|cc| {
+            let app = Launcher::new(&cc.egui_ctx);
+            #[cfg(windows)]
+            let app = Launcher {
+                pads: Some(gamepad::listen(cc)),
+                ..app
+            };
+            Ok(Box::new(app))
+        }),
     )
 }
 
@@ -58,8 +76,11 @@ struct Launcher {
     options: [bool; Setting::ALL.len()],
     notice: Option<(String, Instant)>,
     controller: bool,
+    hotkey: bool,
     #[cfg(windows)]
-    pads: std::sync::mpsc::Receiver<(bool, Option<gamepad::Input>)>,
+    pads: Option<gamepad::Receiver>,
+    #[cfg(windows)]
+    xbox_pending: Option<Instant>,
     mouse_moved: Instant,
 }
 
@@ -72,17 +93,36 @@ impl Launcher {
             updates: updates::Updates::default(),
             notice: None,
             controller: false,
+            hotkey: !cfg!(windows),
             #[cfg(windows)]
-            pads: gamepad::listen(ctx.clone()),
+            pads: None,
+            #[cfg(windows)]
+            xbox_pending: None,
             mouse_moved: Instant::now(),
         }
     }
 
     fn handle(&mut self, ctx: &Context, action: Action) {
         let now = Instant::now();
+        #[cfg(windows)]
+        if self.xbox_pending.is_some() {
+            // Don't send Win+F11 twice or start a delayed fallback after the user moves on.
+            if matches!(action, Action::Open | Action::Fullscreen) {
+                return;
+            }
+            self.xbox_pending = None;
+        }
         self.notice = None;
         match self.menu.navigate(action) {
             Some(Effect::Launch(app)) => {
+                #[cfg(windows)]
+                if app == menu::App::Xbox && xbox::enter() {
+                    let delay = Duration::from_secs(4);
+                    self.xbox_pending = Some(now + delay);
+                    self.notice = Some(("Opening Xbox mode…".into(), now + delay));
+                    ctx.request_repaint_after(delay);
+                    return;
+                }
                 let result = platform::launch(app, self.options[Setting::BigPicture as usize]);
                 self.notice = Some(match result {
                     Ok(()) => (
@@ -100,6 +140,10 @@ impl Launcher {
                 }
             }
             Some(Effect::Minimize) => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+            Some(Effect::Fullscreen) => {
+                let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or_default());
+                ctx.send_viewport_cmd(ViewportCommand::Fullscreen(!fullscreen));
+            }
             Some(Effect::Updates) => self.updates.select(ctx),
             Some(Effect::Quit) => ctx.send_viewport_cmd(ViewportCommand::Close),
             None => {}
@@ -110,7 +154,13 @@ impl Launcher {
     #[cfg(any(windows, test))]
     fn gamepad_input(&mut self, ctx: &Context, focused: bool, input: gamepad::Input) {
         match input {
+            #[cfg(windows)]
+            gamepad::Input::Hotkey(registered) => self.hotkey = registered,
             gamepad::Input::Home => {
+                #[cfg(windows)]
+                {
+                    self.xbox_pending = None;
+                }
                 self.menu.settings_row = None;
                 self.notice = None;
                 // winit only focuses visible, non-minimized windows.
@@ -145,6 +195,7 @@ fn keyboard(event: &Event) -> Option<Action> {
         Key::Enter | Key::Space if !repeat => Some(Action::Open),
         Key::Escape if !repeat => Some(Action::Back),
         Key::F1 if !repeat => Some(Action::Settings),
+        Key::F11 if !repeat && modifiers.is_none() => Some(Action::Fullscreen),
         _ => None,
     }
 }
@@ -163,10 +214,27 @@ impl eframe::App for Launcher {
             self.mouse_moved = Instant::now();
         }
         #[cfg(windows)]
-        while let Ok((connected, input)) = self.pads.try_recv() {
+        while let Some((connected, input)) = self.pads.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.controller = connected;
             if let Some(input) = input {
                 self.gamepad_input(ctx, focused, input);
+            }
+        }
+        #[cfg(windows)]
+        if let Some(deadline) = self.xbox_pending {
+            if !focused {
+                self.xbox_pending = None;
+            } else if Instant::now() >= deadline {
+                self.xbox_pending = None;
+                if !xbox::active() {
+                    let message = match platform::launch(menu::App::Xbox, false) {
+                        Ok(()) => "Enable Xbox mode in Windows Gaming settings.",
+                        Err(e) => e,
+                    };
+                    self.notice = Some((message.into(), Instant::now() + Duration::from_secs(6)));
+                }
+            } else {
+                ctx.request_repaint_after(deadline.saturating_duration_since(Instant::now()));
             }
         }
         if focused && let Some(action) = key {
@@ -200,6 +268,17 @@ mod tests {
     use super::*;
     use egui::{Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
 
+    #[test]
+    fn fullscreen_leaves_the_monitor_in_control_of_window_size() {
+        let tv = viewport(true);
+        assert_eq!(tv.fullscreen, Some(true));
+        assert_eq!(tv.inner_size, None);
+        assert_eq!(tv.min_inner_size, None);
+        let preview = viewport(false);
+        assert_eq!(preview.fullscreen, Some(false));
+        assert_eq!(preview.inner_size, Some(vec2(1280.0, 720.0)));
+    }
+
     fn key(key: Key, repeat: bool) -> Event {
         Event::Key {
             key,
@@ -208,6 +287,19 @@ mod tests {
             physical_key: None,
             modifiers: Modifiers::NONE,
         }
+    }
+
+    #[test]
+    fn fullscreen_toggles_once_without_changing_the_selection() {
+        let mut menu = Menu::default();
+        menu.navigate(Action::Right);
+        let toggle = keyboard(&key(Key::F11, false)).unwrap();
+        assert_eq!(menu.navigate(toggle), Some(Effect::Fullscreen));
+        assert_eq!(keyboard(&key(Key::F11, true)), None);
+        assert_eq!(
+            menu.navigate(Action::Open),
+            Some(Effect::Launch(menu::App::Xbox))
+        );
     }
 
     #[test]

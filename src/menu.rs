@@ -69,6 +69,7 @@ pub enum Action {
     Open,
     Back,
     Settings,
+    Fullscreen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +78,7 @@ pub enum Effect {
     Toggle(Setting),
     Updates,
     Minimize,
+    Fullscreen,
     Quit,
 }
 
@@ -90,6 +92,7 @@ impl Menu {
     pub fn navigate(&mut self, action: Action) -> Option<Effect> {
         use Action::*;
         match (self.settings_row, action) {
+            (_, Fullscreen) => return Some(Effect::Fullscreen),
             (None, Left | Up) => {
                 self.selected = (self.selected + App::ALL.len() - 1) % App::ALL.len()
             }

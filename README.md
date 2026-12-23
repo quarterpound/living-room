@@ -8,7 +8,7 @@ Open Steam, Xbox, Netflix, Plex and YouTube TV from one full-screen menu on a Wi
 
 ## First run
 
-1. Extract the Windows x64 ZIP into a folder you plan to keep. Run `living-room.exe` from that folder. The executable contains all of the artwork and fonts.
+1. Extract the Windows x64 ZIP into a folder you plan to keep. Run `living-room.exe` from that folder. It fills the display by default. Press **F11** to switch between fullscreen and a window.
 2. Open **Settings** with **Y**, **F1**, or the gear in the upper right. Turn on **Start at sign-in**. The switch applies to the current Windows account. You can turn it off here at any time.
 3. Sign out and back in to test. Windows starts the launcher after sign-in and may delay startup briefly. If another program takes the foreground, check its own start-at-login preference.
 
@@ -24,11 +24,12 @@ If a new version is available, select **View release on GitHub** to open the dow
 
 **Hold View + Menu together for one second to return to the launcher.** On an Xbox controller these are the two small buttons on either side of the Xbox button, marked with overlapping rectangles and three horizontal lines. Older controllers call them Back and Start. Release both before using the shortcut again.
 
-Leave Living Room running. The shortcut restores it from the taskbar or brings the tiles forward over another app, preserving your selection. It leaves the other app running, so playback may continue. Games can also respond to these buttons. If Windows or a game prevents switching, use **Alt+Tab**.
+Leave Living Room running. While in Steam or another app, use the controller shortcut or press **Ctrl+Alt+Home**. Both shortcuts restore Living Room from the taskbar and keep your selection. If another app has claimed the keyboard shortcut, the guide shows **Alt+Tab** instead. Games may also respond to the controller buttons. If a game blocks the shortcut, use **Alt+Tab** to choose Living Room. Switching back leaves the other app running, so playback may continue.
 
 | Action | Xbox or XInput controller | Keyboard |
 | --- | --- | --- |
-| Return to the launcher | Hold View + Menu for 1 second | Alt+Tab |
+| Return to the launcher | Hold View + Menu for 1 second | Ctrl+Alt+Home |
+| Toggle launcher fullscreen | — | F11 |
 | Move between tiles or settings | D-pad or left stick | Arrows |
 | Open or select | A | Enter or Space |
 | Show settings | Y | F1 |
@@ -43,12 +44,18 @@ You can also click a tile or the gear. Only the return shortcut works while Livi
 | Tile | Destination |
 | --- | --- |
 | Steam | Installed Steam client in Big Picture. Turn off **Steam Big Picture** in Settings for the regular window. |
-| Xbox | The installed Xbox app for Windows. Install it from Microsoft Store if missing. |
+| Xbox | Xbox mode on supported Windows 11 PCs, with the installed Xbox app as a fallback. |
 | Netflix | The Windows app, with [Netflix in the browser](https://www.netflix.com/browse) as a fallback. |
 | Plex | Plex HTPC first, then Plex desktop in common Windows install folders, then [Plex Web](https://app.plex.tv/desktop/). |
 | YouTube TV | [YouTube TV](https://tv.youtube.com/) in a separate Chrome app window when Chrome is in a standard install location. Otherwise it uses your default browser. |
 
 For YouTube TV, sign in to your membership in Chrome first. If you use the browser fallback, check [Google's list of supported browsers](https://support.google.com/youtubetv/answer/7129767?co=GENIE.Platform%3DDesktop). The launcher never asks for your credentials.
+
+## Xbox mode
+
+Install or update Xbox from the Microsoft Store. On a supported Windows 11 PC, open **Settings → Gaming → Xbox mode** and enable it. If you see **Choose home app**, choose Xbox. Leave Xbox mode startup off if you want Living Room at sign-in. See [Microsoft's Xbox mode guide](https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/10/windows-gaming-full-screen-experience) for availability and setup.
+
+The Xbox tile checks Windows for Xbox mode support and sends **Win+F11** when the mode is available and inactive. It opens the regular Xbox app if the feature is unavailable or if the launcher stays in front for four seconds without entering the mode. When Living Room starts Xbox mode, the return shortcut also requests a switch back to the desktop. Windows may limit desktop shortcuts in Xbox mode. In that case press **Win+F11** or hold the **Xbox button** and choose **Windows desktop** in Task View.
 
 ## Build from source
 
@@ -67,12 +74,12 @@ The Windows implementation is in `src/platform.rs`. Startup uses the [current us
 
 [GitHub Actions](https://github.com/quarterpound/living-room/actions/workflows/windows.yml) runs formatting, Clippy, tests and a release build on Windows for branch pushes and pull requests. Download the **windows-x64** artifact from a successful run for the portable ZIP and its SHA-256 checksum. **Run workflow** builds a selected branch without publishing a release.
 
-To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.3.0 use
+To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.4.0 use
 
 ```sh
 git push origin main
-git tag -a v0.3.0 -m "Living Room v0.3.0"
-git push origin v0.3.0
+git tag -a v0.4.0 -m "Living Room v0.4.0"
+git push origin v0.4.0
 ```
 
 The tag build checks that the version matches, then publishes the tested ZIP and checksum to GitHub Releases. Run `cargo test --locked live_release_check -- --ignored --nocapture` to exercise the live update endpoint. The normal test suite runs offline.
