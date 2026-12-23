@@ -5,6 +5,7 @@ mod gamepad;
 mod menu;
 #[cfg(windows)]
 mod platform;
+mod switcher;
 mod updates;
 mod view;
 #[cfg(any(windows, test))]
@@ -19,7 +20,10 @@ use view::Artwork;
 mod platform {
     use crate::menu::{App, Setting};
     pub fn read(setting: Setting) -> bool {
-        setting == Setting::BigPicture
+        matches!(setting, Setting::BigPicture | Setting::XboxMode)
+    }
+    pub fn game_bar_settings() -> bool {
+        false
     }
     pub fn save(setting: Setting, _: bool) -> Result<(), &'static str> {
         if setting == Setting::Startup {
@@ -78,6 +82,9 @@ fn main() -> eframe::Result {
 struct Launcher {
     art: Artwork,
     menu: Menu,
+    switcher: Option<switcher::Switcher>,
+    guide: bool,
+    focus_retry: Option<Instant>,
     updates: updates::Updates,
     options: [bool; Setting::ALL.len()],
     notice: Option<(String, Instant)>,
@@ -95,6 +102,9 @@ impl Launcher {
         Self {
             art: Artwork::load(ctx),
             menu: Menu::default(),
+            switcher: None,
+            guide: false,
+            focus_retry: None,
             options: Setting::ALL.map(|setting| setting.is_toggle() && platform::read(setting)),
             updates: updates::Updates::default(),
             notice: None,
@@ -126,10 +136,48 @@ impl Launcher {
             self.xbox_pending = None;
         }
         self.notice = None;
+        if self.guide {
+            match action {
+                Action::Back | Action::Settings => self.guide = false,
+                Action::Open => {
+                    if !platform::game_bar_settings() {
+                        self.notice = Some((
+                            "Open Windows Settings > Gaming > Game Bar.".into(),
+                            now + Duration::from_secs(4),
+                        ));
+                    }
+                }
+                _ => {}
+            }
+            ctx.request_repaint();
+            return;
+        }
+        if let Some(switcher) = self.switcher.as_mut() {
+            match switcher.navigate(action) {
+                switcher::Choice::Stay => {}
+                switcher::Choice::Close => self.switcher = None,
+                switcher::Choice::Activate(i) => {
+                    if !switcher.activate(i) {
+                        self.notice = Some((
+                            "Cannot switch to that window. Try View + LB.".into(),
+                            now + Duration::from_secs(4),
+                        ));
+                    }
+                    self.switcher = None;
+                }
+            }
+            ctx.request_repaint();
+            return;
+        }
         match self.menu.navigate(action) {
+            Some(Effect::Controls) => self.guide = true,
+            Some(Effect::Switch) => self.switcher = Some(switcher::Switcher::open(None)),
             Some(Effect::Launch(app)) => {
                 #[cfg(windows)]
-                if app == menu::App::Xbox && xbox::enter() {
+                if app == menu::App::Xbox
+                    && self.options[Setting::XboxMode as usize]
+                    && xbox::enter()
+                {
                     let delay = Duration::from_secs(4);
                     self.xbox_pending = Some(now + delay);
                     self.notice = Some(("Opening Xbox mode…".into(), now + delay));
@@ -169,21 +217,37 @@ impl Launcher {
         match input {
             #[cfg(windows)]
             gamepad::Input::Hotkey(registered) => self.hotkey = registered,
-            gamepad::Input::Home => {
+            gamepad::Input::Home | gamepad::Input::Switcher(_) => {
                 #[cfg(windows)]
                 {
                     self.xbox_pending = None;
                 }
                 if !self.updates.busy() {
                     self.menu.settings_row = None;
+                    self.guide = false;
+                    self.switcher = match input {
+                        gamepad::Input::Switcher(previous) => {
+                            Some(switcher::Switcher::open(Some(previous)))
+                        }
+                        _ => None,
+                    };
                 }
                 self.notice = None;
                 // winit only focuses visible, non-minimized windows.
                 ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
                 ctx.send_viewport_cmd(ViewportCommand::Focus);
+                // The shell can briefly take focus again as Xbox mode closes.
+                self.focus_retry = (!focused).then(|| Instant::now() + Duration::from_millis(450));
+            }
+            gamepad::Input::Desktop(gamepad::Desktop::Pointer)
+                if focused && !self.updates.busy() =>
+            {
+                self.switcher = None;
+                self.guide = !self.guide;
+                self.notice = None;
             }
             gamepad::Input::Navigate(action) if focused => self.handle(ctx, action),
-            gamepad::Input::Navigate(_) => {}
+            gamepad::Input::Navigate(_) | gamepad::Input::Desktop(_) => {}
         }
     }
 }
@@ -210,6 +274,7 @@ fn keyboard(event: &Event) -> Option<Action> {
         Key::Enter | Key::Space if !repeat => Some(Action::Open),
         Key::Escape if !repeat => Some(Action::Back),
         Key::F1 if !repeat => Some(Action::Settings),
+        Key::F2 if !repeat => Some(Action::Switch),
         Key::F11 if !repeat && modifiers.is_none() => Some(Action::Fullscreen),
         _ => None,
     }
@@ -232,12 +297,23 @@ impl eframe::App for Launcher {
         if moved {
             self.mouse_moved = Instant::now();
         }
+        if let Some(retry) = self.focus_retry {
+            if focused {
+                self.focus_retry = None;
+            } else if Instant::now() >= retry {
+                self.focus_retry = None;
+                ctx.send_viewport_cmd(ViewportCommand::Focus);
+            }
+        }
         #[cfg(windows)]
         while let Some((connected, input)) = self.pads.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.controller = connected;
             if let Some(input) = input {
                 self.gamepad_input(ctx, focused, input);
             }
+        }
+        if let Some(retry) = self.focus_retry {
+            ctx.request_repaint_after(retry.saturating_duration_since(Instant::now()));
         }
         #[cfg(windows)]
         if let Some(deadline) = self.xbox_pending {
@@ -349,6 +425,23 @@ mod tests {
     }
 
     #[test]
+    fn pointer_shortcut_opens_help_at_home_and_home_exits_it() {
+        let ctx = Context::default();
+        let mut app = Launcher::new(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            app.gamepad_input(
+                ctx,
+                true,
+                gamepad::Input::Desktop(gamepad::Desktop::Pointer),
+            );
+            assert!(app.guide);
+            app.gamepad_input(ctx, false, gamepad::Input::Home);
+            assert!(!app.guide);
+            assert!(app.focus_retry.is_some());
+        });
+    }
+
+    #[test]
     fn pointer_keyboard_and_modal_share_one_selection() {
         let ctx = Context::default();
         let mut app = Launcher::new(&ctx);
@@ -416,10 +509,10 @@ mod tests {
         frame(click(pos2(1185.0, 62.0)));
         frame(vec![]);
         assert_eq!(
-            frame(click(pos2(640.0, 265.0))),
+            frame(click(pos2(640.0, 201.0))),
             [Effect::Toggle(Setting::Startup)]
         );
-        assert_eq!(frame(click(pos2(640.0, 459.0))), [Effect::Updates]);
+        assert_eq!(frame(click(pos2(640.0, 524.0))), [Effect::Updates]);
         assert_eq!(frame(vec![key(Key::Enter, false)]), [Effect::Updates]);
         assert!(frame(click(pos2(1080.0, 360.0))).is_empty());
         assert_eq!(

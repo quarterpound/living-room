@@ -26,22 +26,48 @@ Checks run only when selected and require no Git client or GitHub account. Keep 
 
 ## Controls
 
-**Hold View + Menu together for one second to return to the launcher.** On an Xbox controller these are the two small buttons on either side of the Xbox button, marked with overlapping rectangles and three horizontal lines. Older controllers call them Back and Start. Release both before using the shortcut again.
+![Controller guide with shortcuts for Home, app switching, pointer and dialog controls](docs/controller-guide.png)
 
-Leave Living Room running. While in Steam or another app, use the controller shortcut or press **Ctrl+Alt+Home**. Both shortcuts restore Living Room from the taskbar and keep your selection. If another app has claimed the keyboard shortcut, the guide shows **Alt+Tab** instead. Games may also respond to the controller buttons. If a game blocks the shortcut, use **Alt+Tab** to choose Living Room. Switching back leaves the other app running, so playback may continue.
+Press **Y → Controller guide** in Living Room for a quick reference and a link to Windows Game Bar settings. Leave Living Room running in the background. **View** is the small button with overlapping rectangles left of the Xbox logo. **Menu** has three horizontal lines on the right.
 
 | Action | Xbox or XInput controller | Keyboard |
 | --- | --- | --- |
-| Return to the launcher | Hold View + Menu for 1 second | Ctrl+Alt+Home |
+| Return to Living Room | Hold **View + Menu** for 1 second | Ctrl+Alt+Home |
+| Alternate Home shortcut | Hold **Menu + LB + RB** for 1 second | Alt+Tab to Living Room |
+| Show open windows | Hold View and tap **Y**, or press **X** on the home screen | F2 in Living Room |
+| Switch to the previous app | Hold View and tap **LB** | Alt+Tab |
+| Toggle the pointer in another app | Hold View and tap **X** | — |
 | Toggle launcher fullscreen | — | F11 |
-| Move between tiles or settings | D-pad or left stick | Arrows |
+| Move between items | D-pad or left stick | Arrows |
 | Open or select | A | Enter or Space |
 | Show settings | Y | F1 |
-| Close settings | B | Esc |
-| Minimize to desktop from the home screen | B | Esc |
+| Go back | B | Esc |
+| Minimize from the home screen | B | Esc |
 | Exit completely | Settings → Quit launcher | Alt+F4 |
 
-You can also click a tile or the gear. Only the return shortcut works while Living Room is in the background. Individual apps and web players handle their own controls, so keep a keyboard or remote handy for browser playback and initial sign-in.
+Release the shortcut buttons before pressing another combination. In **Switch apps**, choose a window with the D-pad or left stick, then press **A**. Press **B** to go back. The list includes minimized apps and skips hidden windows. Home and Switch apps request a return to the desktop if Xbox mode is active. Other apps keep running and may still respond to the controller or continue playback.
+
+### Windows prompts and Plex for Windows
+
+Pointer controls turn on automatically when the Plex desktop player is in front. **View + X** toggles them for the current window. In another app or a normal Windows dialog, hold View, tap X, and release both to enable the controls. On the launcher, this combination opens the controller guide. Changing windows resets the manual override.
+
+| Controller | Pointer controls |
+| --- | --- |
+| Left stick and A | Move the pointer and click in the active window |
+| Right stick up or down | Scroll |
+| D-pad | Arrow keys |
+| LB and RB | Previous and next control (Shift+Tab and Tab) |
+| X | Space for a checkbox or play/pause where supported |
+| Y | Enter |
+| B | Escape |
+
+For an app's network permission prompt, review the app name and the requested networks. Use **LB/RB** to move, **X** to change a checkbox, and **Y** only when the desired button is selected. Living Room never chooses a network or grants permission automatically. [Windows restricts input to higher-privilege windows](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput). A protected security prompt or a dimmed UAC screen can require a physical mouse or keyboard.
+
+Plex HTPC uses its own controller bindings. If you see a browser player or a different Plex build, use **View + X** manually.
+
+### Xbox logo button
+
+Living Room never binds the Xbox logo (Guide) button. From **Settings → Controller guide → Open Game Bar settings**, turn off **Allow your controller to open Game Bar** and **Use View + Menu as Guide button in apps** if shown. With Windows Settings in front, use **View + X** for pointer controls. If Steam takes the button outside Steam, check **Steam → Settings → Controller → Guide Button Focuses Steam**. Windows and other apps can reserve the logo button even when Living Room leaves it alone.
 
 ## What each tile opens
 
@@ -59,7 +85,9 @@ For YouTube TV, sign in to your membership in Chrome first. If you use the brows
 
 Install or update Xbox from the Microsoft Store. On a supported Windows 11 PC, open **Settings → Gaming → Xbox mode** and enable it. If you see **Choose home app**, choose Xbox. Leave Xbox mode startup off if you want Living Room at sign-in. See [Microsoft's Xbox mode guide](https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/10/windows-gaming-full-screen-experience) for availability and setup.
 
-The Xbox tile checks Windows for Xbox mode support and sends **Win+F11** when the mode is available and inactive. It opens the regular Xbox app if the feature is unavailable or if the launcher stays in front for four seconds without entering the mode. When Living Room starts Xbox mode, the return shortcut also requests a switch back to the desktop. Windows may limit desktop shortcuts in Xbox mode. In that case press **Win+F11** or hold the **Xbox button** and choose **Windows desktop** in Task View.
+The Xbox tile checks Windows for Xbox mode support and sends **Win+F11** when the mode is available and inactive. It opens the regular Xbox app if the feature is unavailable or if the launcher stays in front for four seconds without entering the mode. Turn off **Launch in Xbox mode** in Living Room settings to open Xbox as a normal desktop app.
+
+Home checks whether Xbox mode is active even if Windows started it. If Windows captures **View + Menu**, hold **Menu + LB + RB** for one second. If the launcher cannot receive controller input in Xbox mode, hold the Xbox button to open Task View and select **Windows desktop**, or press **Win+F11**. Xbox mode can reserve the Guide button and limit desktop shortcuts.
 
 ## Build from source
 
@@ -78,15 +106,26 @@ The Windows implementation is in `src/platform.rs`. Startup uses the [current us
 
 [GitHub Actions](https://github.com/quarterpound/living-room/actions/workflows/windows.yml) runs formatting, Clippy, tests and a release build on Windows for branch pushes and pull requests. Download the **windows-x64** artifact from a successful run for the portable ZIP and its SHA-256 checksum. **Run workflow** builds a selected branch without publishing a release.
 
-To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.5.0 use
+To publish a stable version, update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit both files. Push the commit and its matching tag. For example, for version 0.6.0 use
 
 ```sh
 git push origin main
-git tag -a v0.5.0 -m "Living Room v0.5.0"
-git push origin v0.5.0
+git tag -a v0.6.0 -m "Living Room v0.6.0"
+git push origin v0.6.0
 ```
 
 The tag build checks that the version matches, then publishes the tested ZIP and checksum to GitHub Releases. Keep the ZIP name and root `living-room.exe` entry stable. The new launcher acknowledges startup in `updates::finish_restart` before taking over the global hotkey. The offline tests exercise this handoff in temporary copies of the test executable. Run `cargo test --locked live_ -- --ignored --nocapture` to check GitHub and verify the current download without installing it.
+
+## Windows publisher and signing
+
+File properties show `quarterpound`, the project name and version. The embedded manifest requests standard user privileges (`asInvoker`). Windows uses a trusted Authenticode certificate to show a verified publisher. [SmartScreen can still warn on a new signed build](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). A network permission request is a separate Windows Firewall decision.
+
+The release workflow supports optional [Microsoft Artifact Signing](https://github.com/Azure/artifact-signing-action) using GitHub OpenID Connect. Signing is off by default. To configure it for future releases, follow these steps.
+
+1. Set up a public trust certificate profile with a verified identity in Microsoft Artifact Signing. Grant the Azure application the **Artifact Signing Certificate Profile Signer** role scoped to that profile.
+2. Create a protected GitHub environment named `windows-signing` restricted to release tags. Configure the Azure federated identity for the GitHub environment subject `repo:quarterpound/living-room:environment:windows-signing`.
+3. Set the environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`. Set the environment variables `ARTIFACT_SIGNING_ENDPOINT`, `ARTIFACT_SIGNING_ACCOUNT`, and `ARTIFACT_SIGNING_PROFILE` to the Azure endpoint URL, account name and profile name.
+4. Set the **repository** Actions variable `WINDOWS_SIGNING` to `true`. Future tag runs must sign and verify the timestamped executable before publishing. The workflow recalculates the ZIP checksum after signing. If signing fails, publication stops. Branch and pull request builds have no signing credentials.
 
 ## Artwork
 

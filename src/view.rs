@@ -98,6 +98,19 @@ fn button(ui: &Ui, rect: Rect, id: &str) -> egui::Response {
         .on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+fn sheet(p: &Painter, screen: Rect, size: Vec2, s: f32) -> Rect {
+    let panel = Rect::from_center_size(screen.center(), size);
+    p.rect_filled(screen, 0.0, Color32::from_black_alpha(168));
+    p.rect_filled(panel, 34.0 * s, Color32::from_rgb(16, 27, 47));
+    p.rect_stroke(
+        panel,
+        34.0 * s,
+        Stroke::new(1.5 * s, Color32::from_white_alpha(45)),
+        StrokeKind::Inside,
+    );
+    panel
+}
+
 impl Launcher {
     pub fn draw(&mut self, ui: &Ui, moved: bool) -> Option<Action> {
         let screen = ui.max_rect();
@@ -107,6 +120,13 @@ impl Launcher {
         let settings = self.menu.settings_row.is_some();
         let mut action = None;
         backdrop(p, screen, &self.art.backdrop);
+
+        if self.switcher.is_some() {
+            return self.switch_dialog(ui, screen, s, moved);
+        }
+        if self.guide {
+            return self.controller_guide(ui, screen, s);
+        }
 
         let header_y = screen.top() + 93.0 * s;
         let left = screen.left() + 112.0 * s;
@@ -249,6 +269,244 @@ impl Launcher {
             p.galley(rect.min, text, WHITE);
         }
         action
+    }
+
+    fn switch_dialog(&mut self, ui: &Ui, screen: Rect, s: f32, moved: bool) -> Option<Action> {
+        let switcher = self.switcher.as_mut()?;
+        let p = ui.painter();
+        let panel = sheet(p, screen, vec2(1072.0, 786.0) * s, s);
+        let origin = panel.min + vec2(54.0, 72.0) * s;
+        let muted = Color32::from_rgb(182, 205, 232);
+        let count = switcher.windows.len();
+        p.text(
+            origin,
+            Align2::LEFT_CENTER,
+            "Switch apps",
+            FontId::proportional(44.0 * s),
+            WHITE,
+        );
+        if count == 0 {
+            p.text(
+                panel.center(),
+                Align2::CENTER_CENTER,
+                "No other windows are open",
+                FontId::proportional(32.0 * s),
+                muted,
+            );
+        } else {
+            p.text(
+                panel.right_top() + vec2(-54.0, 72.0) * s,
+                Align2::RIGHT_CENTER,
+                format!("{} of {}", switcher.selected + 1, count),
+                FontId::proportional(26.0 * s),
+                muted,
+            );
+        }
+        let first = switcher
+            .selected
+            .saturating_sub(2)
+            .min(count.saturating_sub(5));
+        for (offset, window) in switcher.windows.iter().skip(first).take(5).enumerate() {
+            let i = first + offset;
+            let row = Rect::from_center_size(
+                panel.center_top() + vec2(0.0, 192.0 + 108.0 * offset as f32) * s,
+                vec2(982.0, 94.0) * s,
+            );
+            let res = button(ui, row, &format!("window-{}", window.id));
+            if (res.hovered() && moved) || res.clicked() {
+                switcher.selected = i;
+            }
+            if res.clicked() {
+                return Some(Action::Open);
+            }
+            let selected = switcher.selected == i;
+            p.rect_filled(
+                row,
+                18.0 * s,
+                Color32::from_white_alpha(if selected { 35 } else { 11 }),
+            );
+            if selected {
+                p.rect_stroke(
+                    row,
+                    18.0 * s,
+                    Stroke::new(3.0 * s, WHITE),
+                    StrokeKind::Inside,
+                );
+            }
+            p.text(
+                row.left_center() + vec2(49.0 * s, 0.0),
+                Align2::CENTER_CENTER,
+                format!("{:02}", i + 1),
+                FontId::proportional(26.0 * s),
+                muted,
+            );
+            let clip = Rect::from_min_max(row.min, row.max - vec2(28.0 * s, 0.0));
+            p.with_clip_rect(clip).text(
+                row.left_center() + vec2(96.0 * s, 0.0),
+                Align2::LEFT_CENTER,
+                &window.title,
+                FontId::proportional(31.0 * s),
+                WHITE,
+            );
+        }
+        let cancel = panel.center_bottom() - vec2(0.0, 67.0 * s);
+        let help = if self.controller {
+            "D-pad  Move         A  Switch         B  Back"
+        } else {
+            "Arrows  Move         Enter  Switch         Esc  Back"
+        };
+        p.text(
+            cancel,
+            Align2::CENTER_CENTER,
+            help,
+            FontId::proportional(27.0 * s),
+            muted,
+        );
+        if button(
+            ui,
+            Rect::from_center_size(
+                cancel + vec2(if self.controller { 188.0 } else { 236.0 }, 0.0) * s,
+                vec2(145.0, 68.0) * s,
+            ),
+            "switch-back",
+        )
+        .clicked()
+            || ui.input(|i| {
+                i.pointer.primary_clicked()
+                    && i.pointer
+                        .interact_pos()
+                        .is_some_and(|pt| !panel.contains(pt))
+            })
+        {
+            return Some(Action::Back);
+        }
+        None
+    }
+
+    fn controller_guide(&self, ui: &Ui, screen: Rect, s: f32) -> Option<Action> {
+        let p = ui.painter();
+        let panel = sheet(p, screen, vec2(1130.0, 850.0) * s, s);
+        let origin = panel.min + vec2(62.0, 69.0) * s;
+        let muted = Color32::from_rgb(181, 206, 237);
+        p.text(
+            origin,
+            Align2::LEFT_CENTER,
+            "Controller guide",
+            FontId::proportional(42.0 * s),
+            WHITE,
+        );
+        let back = panel.right_top() + vec2(-113.0, 69.0) * s;
+        p.text(
+            back,
+            Align2::CENTER_CENTER,
+            if self.controller {
+                "B  Back"
+            } else {
+                "Esc  Back"
+            },
+            FontId::proportional(26.0 * s),
+            muted,
+        );
+        if button(
+            ui,
+            Rect::from_center_size(back, vec2(160.0, 70.0) * s),
+            "guide-close",
+        )
+        .clicked()
+            || ui.input(|i| {
+                i.pointer.primary_clicked()
+                    && i.pointer
+                        .interact_pos()
+                        .is_some_and(|pt| !panel.contains(pt))
+            })
+        {
+            return Some(Action::Back);
+        }
+        for (i, (key, description)) in [
+            ("View + Menu", "Hold for 1 second to return home"),
+            (
+                "Menu + LB + RB",
+                "Alternate Home shortcut, hold for 1 second",
+            ),
+            ("View + Y  /  View + LB", "Switch apps  /  Quick Alt+Tab"),
+            (
+                "View + X",
+                "Toggle pointer for this window. Auto in Plex desktop.",
+            ),
+            ("Left stick  /  A", "Move pointer  /  Click"),
+            ("Right stick  /  D-pad", "Scroll  /  Arrow keys"),
+            ("LB  /  RB", "Previous control  /  Next control"),
+            ("X  /  Y  /  B", "Space or play-pause  /  Enter  /  Escape"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let line = origin + vec2(0.0, 85.0 + 56.0 * i as f32) * s;
+            p.text(
+                line,
+                Align2::LEFT_CENTER,
+                key,
+                FontId::proportional(27.0 * s),
+                WHITE,
+            );
+            p.text(
+                line + vec2(342.0 * s, 0.0),
+                Align2::LEFT_CENTER,
+                description,
+                FontId::proportional(25.0 * s),
+                muted,
+            );
+        }
+        let note = panel.center_bottom() - vec2(0.0, 205.0 * s);
+        p.text(
+            note,
+            Align2::CENTER_CENTER,
+            self.notice.as_ref().map_or(
+                "To leave the Xbox button to apps, turn off the controller shortcut",
+                |(text, _)| text.as_str(),
+            ),
+            FontId::proportional(25.0 * s),
+            muted,
+        );
+        p.text(
+            note + vec2(0.0, 36.0 * s),
+            Align2::CENTER_CENTER,
+            if self.notice.is_none() {
+                "for Game Bar and disable View + Menu as Guide if shown."
+            } else {
+                ""
+            },
+            FontId::proportional(25.0 * s),
+            muted,
+        );
+        let open = Rect::from_center_size(
+            panel.center_bottom() - vec2(0.0, 79.0 * s),
+            vec2(616.0, 78.0) * s,
+        );
+        let res = button(ui, open, "open-game-bar");
+        p.rect_filled(
+            open,
+            18.0 * s,
+            Color32::from_white_alpha(if res.hovered() { 55 } else { 28 }),
+        );
+        p.rect_stroke(
+            open,
+            18.0 * s,
+            Stroke::new(2.5 * s, WHITE),
+            StrokeKind::Inside,
+        );
+        p.text(
+            open.center(),
+            Align2::CENTER_CENTER,
+            if self.controller {
+                "A   Open Game Bar settings"
+            } else {
+                "Enter   Open Game Bar settings"
+            },
+            FontId::proportional(28.0 * s),
+            WHITE,
+        );
+        res.clicked().then_some(Action::Open)
     }
 
     fn update_dialog(&self, ui: &Ui, screen: Rect, s: f32) -> Option<Action> {
@@ -512,11 +770,18 @@ fn home_guide(p: &Painter, center: Pos2, s: f32, hotkey: bool) {
 
 fn controls(p: &Painter, center: Pos2, s: f32, pad: bool, settings: bool) {
     let bindings: &[(&str, &str)] = match (pad, settings) {
-        (true, false) => &[("A", "Open"), ("Y", "Settings"), ("B", "Desktop")],
+        (true, false) => &[
+            ("A", "Open"),
+            ("View + Y", "Switch apps"),
+            ("Y", "Settings"),
+            ("B", "Desktop"),
+            ("View + X", "Pointer guide"),
+        ],
         (true, true) => &[("A", "Select"), ("B", "Back")],
         (false, false) => &[
             ("Enter", "Open"),
             ("F1", "Settings"),
+            ("F2", "Switch apps"),
             ("F11", "Fullscreen"),
             ("Esc", "Desktop"),
         ],

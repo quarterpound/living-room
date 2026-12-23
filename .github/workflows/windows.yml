@@ -61,6 +61,10 @@ jobs:
         run: |
           $zip = 'LivingRoom-Windows-x64.zip'
           $exe = "target/$env:CARGO_BUILD_TARGET/release/living-room.exe"
+          $info = (Get-Item $exe).VersionInfo
+          if ($info.CompanyName -ne 'quarterpound' -or $info.OriginalFilename -ne 'living-room.exe') {
+            throw 'Missing Windows application details.'
+          }
           Compress-Archive -Path $exe,'README.md','THIRD-PARTY-NOTICES.txt' -DestinationPath $zip
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path "$zip.sha256" -Value "$hash  $zip" -Encoding ascii
@@ -75,10 +79,67 @@ jobs:
           retention-days: 14
           compression-level: 0
 
+  sign:
+    name: Sign Windows release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.WINDOWS_SIGNING == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    environment: windows-signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+      - name: Extract release files
+        shell: pwsh
+        run: Expand-Archive 'LivingRoom-Windows-x64.zip' -DestinationPath package
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\package
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Verify Authenticode signature and timestamp, then repackage
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature 'package/living-room.exe'
+          if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
+            throw 'Missing or untrusted Windows signature or timestamp.'
+          }
+          $zip = 'LivingRoom-Windows-x64.zip'
+          Compress-Archive -Path 'package/living-room.exe','package/README.md','package/THIRD-PARTY-NOTICES.txt' -DestinationPath $zip -Force
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$zip.sha256" -Value "$hash  $zip" -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64-signed
+          path: |
+            LivingRoom-Windows-x64.zip
+            LivingRoom-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
   release:
     name: Publish GitHub release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, sign]
+    if: >-
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build.result == 'success' &&
+      (needs.sign.result == 'success' ||
+       (needs.sign.result == 'skipped' && (vars.WINDOWS_SIGNING == '' || vars.WINDOWS_SIGNING == 'false')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -86,7 +147,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-x64
+          name: ${{ needs.sign.result == 'success' && 'windows-x64-signed' || 'windows-x64' }}
       - name: Verify package
         run: |
           sha256sum --check LivingRoom-Windows-x64.zip.sha256

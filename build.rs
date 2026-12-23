@@ -37,10 +37,22 @@ fn main() {
             icon.add_entry(ico::IconDirEntry::encode(&image).unwrap());
             let ico_path = out.join("launcher.ico");
             icon.write(fs::File::create(&ico_path).unwrap()).unwrap();
+            let manifest = out.join("living-room.manifest");
+            fs::write(
+                &manifest,
+                include_str!("assets/living-room.manifest")
+                    .replace("@VERSION@", env!("CARGO_PKG_VERSION")),
+            )
+            .unwrap();
             winresource::WindowsResource::new()
                 .set_icon(ico_path.to_str().unwrap())
+                .set_manifest_file(manifest.to_str().unwrap())
+                .set("CompanyName", "quarterpound")
                 .set("FileDescription", "Living Room")
+                .set("InternalName", "living-room")
+                .set("OriginalFilename", "living-room.exe")
                 .set("ProductName", "Living Room")
+                .set("Comments", env!("CARGO_PKG_REPOSITORY"))
                 .compile()
                 .unwrap();
         }

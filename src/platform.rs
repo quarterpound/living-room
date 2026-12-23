@@ -36,7 +36,10 @@ pub fn read(setting: Setting) -> bool {
         _ => CURRENT_USER
             .open(OPTIONS)
             .and_then(|key| key.get_u32(setting.label()))
-            .map_or(setting == Setting::BigPicture, |v| v != 0),
+            .map_or(
+                matches!(setting, Setting::BigPicture | Setting::XboxMode),
+                |v| v != 0,
+            ),
     }
 }
 
@@ -80,6 +83,10 @@ fn activate(id: PCWSTR) -> windows::core::Result<()> {
 fn open(uri: PCWSTR) -> bool {
     // ShellExecute returns an integer greater than 32 on successful handoff.
     unsafe { ShellExecuteW(None, w!("open"), uri, None, None, SW_SHOWNORMAL).0 as isize > 32 }
+}
+
+pub fn game_bar_settings() -> bool {
+    open(w!("ms-settings:gaming-gamebar"))
 }
 
 fn installed(paths: &[&str], args: &[&str]) -> bool {

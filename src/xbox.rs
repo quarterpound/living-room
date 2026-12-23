@@ -7,6 +7,14 @@ enum Mode {
 }
 
 impl Mode {
+    fn detected(supported: Option<bool>, active: Option<bool>) -> Self {
+        match (supported, active) {
+            (_, Some(true)) => Self::Xbox,
+            (Some(true), Some(false)) => Self::Desktop,
+            _ => Self::Unavailable,
+        }
+    }
+
     fn needs_toggle(&self, enter: bool) -> bool {
         matches!((self, enter), (Self::Desktop, true) | (Self::Xbox, false))
     }
@@ -18,7 +26,6 @@ pub use native::{active, enter, leave};
 #[cfg(windows)]
 mod native {
     use super::Mode;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use windows::{
         Win32::{
             Foundation::FreeLibrary,
@@ -30,8 +37,6 @@ mod native {
         },
         core::{BOOL, s, w},
     };
-
-    static REQUESTED: AtomicBool = AtomicBool::new(false);
 
     fn mode() -> Mode {
         // Query only. Loading the API set at runtime keeps older Windows installations working.
@@ -52,14 +57,10 @@ mod native {
                 let call: unsafe extern "system" fn() -> BOOL = std::mem::transmute(address);
                 Some(call().as_bool())
             };
-            let result = match (
+            let result = Mode::detected(
                 query(s!("IsGamingFullScreenExperienceSupported")),
                 query(s!("IsGamingFullScreenExperienceActive")),
-            ) {
-                (Some(true), Some(true)) => Mode::Xbox,
-                (Some(true), Some(false)) => Mode::Desktop,
-                _ => Mode::Unavailable,
-            };
+            );
             let _ = FreeLibrary(module);
             result
         }
@@ -101,15 +102,13 @@ mod native {
     }
 
     pub fn enter() -> bool {
-        if mode().needs_toggle(true) && toggle() {
-            REQUESTED.store(true, Ordering::Relaxed);
-            return true;
-        }
-        false
+        mode().needs_toggle(true) && toggle()
     }
 
     pub fn leave() -> bool {
-        if !REQUESTED.swap(false, Ordering::Relaxed) || !mode().needs_toggle(false) {
+        // Home also applies to sessions started by Windows or entered manually.
+        // Always query the live state, including on retries.
+        if !mode().needs_toggle(false) {
             return false;
         }
         // Ctrl+Alt+Home may still be held. Only the input worker waits for release.
@@ -126,6 +125,17 @@ mod native {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn home_can_leave_an_existing_xbox_session_and_retry() {
+        for support in [None, Some(true), Some(false)] {
+            for _ in 0..2 {
+                assert!(Mode::detected(support, Some(true)).needs_toggle(false));
+            }
+            assert!(!Mode::detected(support, None).needs_toggle(false));
+            assert!(!Mode::detected(support, Some(false)).needs_toggle(false));
+        }
+    }
 
     #[test]
     fn xbox_toggle_never_exits_on_open_or_enters_on_return() {

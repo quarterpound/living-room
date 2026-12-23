@@ -31,28 +31,37 @@ impl App {
 pub enum Setting {
     Startup,
     BigPicture,
+    XboxMode,
     Clock24,
+    Controls,
     Updates,
     Quit,
 }
 
 impl Setting {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::Startup,
         Self::BigPicture,
+        Self::XboxMode,
         Self::Clock24,
+        Self::Controls,
         Self::Updates,
         Self::Quit,
     ];
 
     pub fn is_toggle(self) -> bool {
-        matches!(self, Self::Startup | Self::BigPicture | Self::Clock24)
+        matches!(
+            self,
+            Self::Startup | Self::BigPicture | Self::XboxMode | Self::Clock24
+        )
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Startup => "Start at sign-in",
             Self::BigPicture => "Steam Big Picture",
+            Self::XboxMode => "Launch in Xbox mode",
+            Self::Controls => "Controller guide",
             Self::Clock24 => "24-hour clock",
             Self::Updates => "Check for updates",
             Self::Quit => "Quit launcher",
@@ -62,6 +71,7 @@ impl Setting {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    Switch,
     Left,
     Right,
     Up,
@@ -74,6 +84,8 @@ pub enum Action {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
+    Switch,
+    Controls,
     Launch(App),
     Toggle(Setting),
     Updates,
@@ -92,6 +104,7 @@ impl Menu {
     pub fn navigate(&mut self, action: Action) -> Option<Effect> {
         use Action::*;
         match (self.settings_row, action) {
+            (_, Switch) => return Some(Effect::Switch),
             (_, Fullscreen) => return Some(Effect::Fullscreen),
             (None, Left | Up) => {
                 self.selected = (self.selected + App::ALL.len() - 1) % App::ALL.len()
@@ -109,6 +122,7 @@ impl Menu {
                 return Some(match Setting::ALL[i] {
                     Setting::Quit => Effect::Quit,
                     Setting::Updates => Effect::Updates,
+                    Setting::Controls => Effect::Controls,
                     toggle => Effect::Toggle(toggle),
                 });
             }
